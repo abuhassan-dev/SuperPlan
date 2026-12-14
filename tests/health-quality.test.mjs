@@ -1,0 +1,217 @@
+// Quality and structure health rules, scoring, and the speed of the whole rule set.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createContext, memoryContext } from '../skills/superplan/scripts/lib/context.mjs';
+import { buildHealthContext } from '../skills/superplan/scripts/lib/hctx.mjs';
+import { loadRules, runHealth } from '../skills/superplan/scripts/lib/health/index.mjs';
+import { findingsOf } from './helpers.mjs';
+
+const rules = await loadRules();
+const rule = (id) => rules.find((r) => r.id === id);
+
+function scanOf(files) {
+  const texts = {};
+  const recs = [];
+  for (const [p, v] of Object.entries(files)) {
+    const o = typeof v === 'string' ? { text: v } : v;
+    texts[p] = o.text ?? '';
+    recs.push({
+      path: p, lang: o.lang ?? null, category: o.category ?? 'code', lines: o.lines ?? texts[p].split('\n').length,
+      imports: o.imports || [], exports: o.exports || [], routes: (o.routes || []).map((r) => ({ auth: null, ...r })),
+      requests: o.requests || [], screens: o.screens || [], facts: o.facts || {},
+    });
+  }
+  return { texts, recs };
+}
+function project(files, { extra = [], packages = [], links = [], entrypoints = [] } = {}) {
+  const { texts, recs } = scanOf(files);
+  const paths = Object.keys(texts).sort();
+  const ctx = createContext({ root: '/virtual', paths, read: (p) => texts[p], all: [...paths, ...extra].sort() });
+  return buildHealthContext(ctx, { files: recs, links, packages, stacks: [] }, { entrypoints });
+}
+const run = async (id, files, opts) => (await rule(id).run(project(files, opts))) || [];
+const ts = (text, imports = [], extra = {}) => ({ text, lang: 'typescript', imports: imports.map((to, i) => ({ spec: './' + to, line: i + 1, to })), ...extra });
+
+test('unused-file: a file nothing imports in a project whose imports resolve', async () => {
+  const f = await run('unused-file', {
+    'src/index.ts': ts('import a\nimport b\nimport c\n', ['src/a.ts', 'src/b.ts', 'src/c.ts']),
+    'src/a.ts': ts('export const a = 1;\n'),
+    'src/b.ts': ts('export const b = 1;\n'),
+    'src/c.ts': ts('export const c = 1;\n'),
+    'src/old-helpers.ts': ts('export const unused = 1;\n'),
+  });
+  assert.deepEqual(f.map((x) => x.file), ['src/old-helpers.ts']);
+});
+
+test('unused-file: entry points, conventions, referenced files and unresolved languages are fine', async () => {
+  const f = await run('unused-file', {
+    'src/index.ts': ts('x\n', ['src/a.ts', 'src/b.ts', 'src/c.ts']),
+    'src/a.ts': ts('x\n'), 'src/b.ts': ts('x\n'), 'src/c.ts': ts('x\n'),
+    'src/main.ts': ts('x\n'),
+    'pages/about.tsx': ts('x\n'),
+    'app/dashboard/page.tsx': ts('x\n'),
+    'scripts/seed.ts': ts('x\n'),
+    'src/worker-entry.ts': ts('x\n'),
+    'vite.config.ts': ts('x\n'),
+    'src/types.d.ts': ts('x\n'),
+    'src/cron.ts': ts('x\n'),
+    'package.json': { category: 'config', text: '{ "scripts": { "cron": "tsx src/cron.ts" } }' },
+    'src/server.ts': ts('x\n', [], { routes: [{ method: 'GET', path: '/x', line: 1 }] }),
+    'src/boot.ts': ts('x\n'),
+    // Python here never resolves its imports, so it must never be reported
+    'tools/a.py': { text: 'import os\n', lang: 'python' },
+    'tools/b.py': { text: 'import sys\n', lang: 'python' },
+  }, { entrypoints: ['src/boot.ts'] });
+  assert.deepEqual(f, []);
+});
+
+test('circular-imports: each loop is reported once with its shortest chain', async () => {
+  const f = await run('circular-imports', {
+    'src/a.ts': ts('x\n', ['src/b.ts']),
+    'src/b.ts': ts('x\n', ['src/a.ts', 'src/c.ts']),
+    'src/c.ts': ts('x\n'),
+    'lib/x.ts': ts('x\n', ['lib/y.ts']),
+    'lib/y.ts': ts('x\n', ['lib/z.ts']),
+    'lib/z.ts': ts('x\n', ['lib/x.ts']),
+  });
+  assert.equal(f.length, 2);
+  assert.equal(f[0].params.chain, 'lib/x.ts → lib/y.ts → lib/z.ts → lib/x.ts');
+  assert.equal(f[0].params.count, 3);
+  assert.equal(f[1].params.chain, 'src/a.ts → src/b.ts → src/a.ts');
+});
+
+test('circular-imports: chains, dynamic imports and test files do not count', async () => {
+  const f = await run('circular-imports', {
+    'src/a.ts': ts('x\n', ['src/b.ts']),
+    'src/b.ts': { text: 'x\n', lang: 'typescript', imports: [{ spec: './a', line: 1, to: 'src/a.ts', kind: 'dynamic' }] },
+    'src/c.ts': ts('x\n', ['src/a.ts']),
+    'src/a.test.ts': ts('x\n', ['src/a.ts']),
+  });
+  assert.deepEqual(f, []);
+});
+
+test('oversized-file: long hand-written files, medium from 1500 lines', async () => {
+  const f = await findingsOf('oversized-file', {
+    'src/Dashboard.tsx': 'const x = 1;\n'.repeat(900),
+    'src/legacy.py': 'x = 1\n'.repeat(1600),
+  });
+  assert.deepEqual(f.map((x) => `${x.file}:${x.severity}`).sort(), ['src/Dashboard.tsx:low', 'src/legacy.py:medium']);
+});
+
+test('oversized-file: generated, data, migration and test files are fine', async () => {
+  const f = await findingsOf('oversized-file', {
+    'src/api.generated.ts': 'x\n'.repeat(2000),
+    'src/schema.ts': '// @generated by prisma\n' + 'x\n'.repeat(2000),
+    'src/data.ts': 'x\n'.repeat(2000),
+    'db/migrations/0001.py': 'x\n'.repeat(2000),
+    'tests/big.test.ts': 'x\n'.repeat(2000),
+    'src/ok.ts': 'x\n'.repeat(800),
+  });
+  assert.deepEqual(f, []);
+});
+
+function hubProject(importers, hubImports) {
+  const files = {};
+  const deps = [];
+  for (let i = 0; i < hubImports; i++) { files[`src/dep${i}.ts`] = ts('x\n'); deps.push(`src/dep${i}.ts`); }
+  files['src/core.ts'] = ts('x\n', deps);
+  for (let i = 0; i < importers; i++) files[`src/user${i}.ts`] = ts('x\n', ['src/core.ts']);
+  return files;
+}
+
+test('hub-file: imported by many and importing many', async () => {
+  const f = await run('hub-file', hubProject(20, 11));
+  assert.equal(f.length, 1);
+  assert.deepEqual(f[0].params, { importers: 20, imports: 11 });
+});
+
+test('hub-file: a popular leaf or a busy file few use is fine', async () => {
+  assert.deepEqual(await run('hub-file', hubProject(20, 3)), []);
+  assert.deepEqual(await run('hub-file', hubProject(10, 11)), []);
+});
+
+const codeTree = (n, ext = 'js') => Object.fromEntries(Array.from({ length: n }, (_, i) => [`src/m${i}.${ext}`, `export const v${i} = ${i};\n`]));
+
+test('no-tests: 20 code files and no tests', async () => {
+  const f = await findingsOf('no-tests', codeTree(20));
+  assert.equal(f.length, 1);
+  assert.equal(f[0].params.files, 20);
+});
+
+test('no-tests: small projects or any test file mean no finding', async () => {
+  assert.deepEqual(await findingsOf('no-tests', codeTree(19)), []);
+  assert.deepEqual(await findingsOf('no-tests', { ...codeTree(30), 'src/m1.test.js': 'test()\n' }), []);
+  assert.deepEqual(await findingsOf('no-tests', { ...codeTree(30), 'app/test_views.py': 'def test_x(): pass\n' }), []);
+});
+
+const ENV_CODE = 'const a = process.env.STRIPE_KEY;\nconst b = process.env.DATABASE_URL;\nconst c = process.env.SMTP_HOST;\nconst d = import.meta.env.VITE_API_URL;\nconst e = process.env["SENTRY_DSN"];\nconst f = process.env.NODE_ENV;\n';
+
+test('missing-env-example: five settings read and none listed', async () => {
+  const f = await findingsOf('missing-env-example', { 'src/config.js': ENV_CODE });
+  assert.equal(f.length, 1);
+  assert.equal(f[0].params.count, 5);
+  assert.equal(f[0].params.names, 'STRIPE_KEY, DATABASE_URL, SMTP_HOST, VITE_API_URL, SENTRY_DSN');
+});
+
+test('missing-env-example: an example file, a README list or few variables are fine', async () => {
+  assert.deepEqual(await findingsOf('missing-env-example', { 'src/config.js': ENV_CODE, '.env.example': 'STRIPE_KEY=\n' }), []);
+  assert.deepEqual(await findingsOf('missing-env-example', { 'src/config.js': ENV_CODE, 'README.md': '## Setup\nSet STRIPE_KEY, DATABASE_URL and SMTP_HOST.\n' }), []);
+  assert.deepEqual(await findingsOf('missing-env-example', { 'src/config.js': 'process.env.A_ONE; process.env.A_TWO; process.env.PORT; process.env.NODE_ENV; process.env.A_THREE;\n' }), []);
+});
+
+test('todo-hotspot: eight or more TODO-style comments in one file', async () => {
+  const f = await findingsOf('todo-hotspot', { 'src/cart.js': 'x();\n' + '// TODO: handle this\n'.repeat(5) + '/* FIXME later */\n# not js\n// HACK\n// XXX\n' });
+  assert.equal(f.length, 1);
+  assert.equal(f[0].params.count, 8);
+  assert.equal(f[0].line, 2);
+});
+
+test('todo-hotspot: fewer notes, or TODO inside strings, are fine', async () => {
+  assert.deepEqual(await findingsOf('todo-hotspot', { 'src/a.js': '// TODO\n'.repeat(7) }), []);
+  assert.deepEqual(await findingsOf('todo-hotspot', { 'src/b.js': 'const s = "TODO";\n'.repeat(12) + "status = 'TODO'\n" }), []);
+});
+
+test('scoring: clean is 100, one high finding hurts clearly, many lows hurt less than one high', async () => {
+  const clean = await runHealth(buildHealthContext(memoryContext({ 'README.md': '# hi\n' }), { files: [{ path: 'README.md', lang: null, category: 'docs', lines: 1, imports: [], exports: [], routes: [], requests: [], screens: [], facts: {} }], links: [] }));
+  assert.equal(clean.score, 100);
+  assert.equal(clean.grade, 'A');
+
+  const withHigh = await runHealth(project({ 'src/pay.js': `const k = "${'sk_' + 'live_' + '51HxQ2bL4kT9vR8mN3pW7yZ1aB6cD'}";\n` }));
+  assert.ok(withHigh.score <= 90, `one high finding should drop the score clearly (got ${withHigh.score})`);
+
+  const manyLows = {};
+  for (let i = 0; i < 40; i++) manyLows[`src/f${i}.js`] = 'try { a(); } catch (e) {}\n';
+  const lows = await runHealth(project(manyLows));
+  assert.equal(lows.findings.filter((x) => x.rule === 'empty-catch' && !x.overflow).length, 25);
+  assert.ok(lows.findings.some((x) => x.overflow && x.params.more === 15));
+  assert.ok(lows.score > withHigh.score, `40 low findings (${lows.score}) must not score below one high (${withHigh.score})`);
+});
+
+test('performance: every rule over a 2,000-file project in under ~3 seconds', async () => {
+  const files = {};
+  const recs = [];
+  const N = 2000;
+  for (let i = 0; i < N; i++) {
+    const dir = `src/feature${i % 40}`;
+    const kind = i % 5;
+    let p; let text;
+    if (kind === 0) { p = `${dir}/Comp${i}.tsx`; text = `import { api } from '../lib/api';\n// TODO tidy\nexport function Comp${i}({ item }) {\n  const [s, set] = useState(null);\n  useEffect(() => { fetch('/api/items/${i}').then((r) => r.json()).then(set).catch(console.error); }, []);\n  return <div className="c${i}">{item.name}</div>;\n}\n`.repeat(3); }
+    else if (kind === 1) { p = `${dir}/service${i}.ts`; text = `import { db } from '../db';\nexport async function get${i}(id: string) {\n  try {\n    return await db.query('SELECT * FROM t${i} WHERE id = $1', [id]);\n  } catch (e) {\n    log(e);\n    throw e;\n  }\n}\n`.repeat(4); }
+    else if (kind === 2) { p = `api/app${i}.py`; text = `import os\nfrom flask import request\n\n@app.route('/api/r${i}', methods=['POST'])\ndef r${i}():\n    data = request.get_json()\n    cursor.execute("SELECT * FROM t WHERE id = %s", (data['id'],))\n    return {"id": data['id'], "key": os.environ.get('KEY_${i}')}\n`.repeat(3); }
+    else if (kind === 3) { p = `${dir}/util${i}.js`; text = `export const u${i} = (s) => s.replace(/['"]/g, '').trim(); // strip quotes\n/* block\n comment */\nexport const t${i} = \`hello \${'w'} ${i}\`;\n`.repeat(5); }
+    else { p = `${dir}/data${i}.json`; text = JSON.stringify({ id: i, name: `n${i}`, tags: ['a', 'b'] }); }
+    files[p] = text;
+    recs.push({ path: p, lang: /\.(tsx?|js)$/.test(p) ? 'typescript' : /\.py$/.test(p) ? 'python' : null, category: p.endsWith('.json') ? 'data' : 'code', lines: text.split('\n').length,
+      imports: i > 0 && kind !== 4 ? [{ spec: 'x', line: 1, to: Object.keys(files)[Math.floor(i / 2)] }] : [],
+      exports: [], routes: kind === 2 ? [{ method: 'POST', path: `/api/r${i}`, line: 4, auth: null }] : [], requests: [], screens: [], facts: {} });
+  }
+  files['package.json'] = '{ "dependencies": { "react": "^18.0.0" } }';
+  const ctx = memoryContext(files);
+  const h = buildHealthContext(ctx, { files: recs, links: [] });
+  const t0 = performance.now();
+  const res = await runHealth(h);
+  const ms = performance.now() - t0;
+  assert.deepEqual(res.errors, []);
+  assert.ok(ms < 3000, `rules took ${Math.round(ms)} ms`);
+  console.log(`# health rules over ${N} files: ${Math.round(ms)} ms, ${res.findings.length} findings, score ${res.score}`);
+});

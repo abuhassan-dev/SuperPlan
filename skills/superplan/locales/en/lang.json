@@ -1,0 +1,26 @@
+{
+  "lang": {
+    "open": "Language settings…",
+    "title": "Language settings",
+    "lead": "Choose the language of the buttons and the language of the map's own text. Your choices are remembered in this browser.",
+    "interface": "Buttons and menus",
+    "mapText": "The map's text",
+    "mapTextHint": "Names and descriptions were written in {language}. Other languages appear here once the map is translated.",
+    "follow": "Same as the buttons",
+    "original": "As written",
+    "partly": "{percent}% translated",
+    "missingNotice": "This map has no {language} text yet, so names and descriptions stay in {original}.",
+    "partlyNotice": "Only {percent}% of this map is in {language} so far. The rest stays as written.",
+    "askAgent": "{agent} can translate it. The original text is kept, and you can switch between the two here.",
+    "translatePrompt": "Translate the superplan of this project into {language} ({code}): run translate.mjs --to {code}, fill in the worksheets, then rebuild the map. Keep the original text.",
+    "copyRequest": "Copy request for {agent}",
+    "numerals": "Numbers",
+    "newMaps": "New maps",
+    "newMapsHint": "The language your agent writes new maps in, for every project on this computer.",
+    "asIWrite": "The language I write in",
+    "newMapsAsk": "To always get new maps in one language, whatever language you write in, ask {agent}:",
+    "defaultPrompt": "Make {language} ({code}) my default SuperPlan language: run config.mjs set language {code}.",
+    "saved": "Saved.",
+    "saveFailed": "Could not save."
+  }
+}

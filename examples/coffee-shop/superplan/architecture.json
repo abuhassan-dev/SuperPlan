@@ -1,0 +1,71 @@
+{
+  "project": {
+    "name": { "ar": "متجر القهوة", "en": "Coffee Shop" },
+    "summary": {
+      "ar": "متجر إلكتروني لبيع القهوة: واجهة يتصفّح منها الزبون المنتجات ويدفع، وخادم يسجّل الطلبات ويحصّل المبالغ عبر Stripe ويرسل رسائل التأكيد.",
+      "en": "An online coffee shop: a storefront where customers browse and pay, and a server that records orders, takes payment through Stripe and sends confirmation emails."
+    },
+    "entrypoints": ["api/src/server.js", "web/src/main.jsx"]
+  },
+  "language": "ar",
+  "include": ["code", "test", "data"],
+  "nodes": [
+    { "id": "web", "kind": "ui", "paths": ["web/src"],
+      "label": { "ar": "واجهة المتجر", "en": "Storefront" },
+      "summary": { "ar": "ما يراه الزبون في المتصفح: المنتجات والسلة والدفع.", "en": "What customers see in their browser: products, the cart and checkout." } },
+    { "id": "web.pages", "parent": "web", "kind": "feature", "paths": ["web/src/pages", "web/src/main.jsx"],
+      "label": { "ar": "الصفحات", "en": "Pages" },
+      "summary": { "ar": "الصفحات التي يفتحها الزبون، وصفحة الإدارة.", "en": "The pages a customer opens, and the admin page." } },
+    { "id": "web.shared", "parent": "web", "kind": "library", "paths": ["web/src/components", "web/src/lib"],
+      "label": { "ar": "قطع مشتركة", "en": "Shared pieces" },
+      "summary": { "ar": "ما تتشاركه الصفحات: بطاقة المنتج، السلة، والاتصال بالخادم.", "en": "What the pages share: the product card, the cart, and talking to the server." } },
+    { "id": "api", "kind": "service", "paths": ["api/src"],
+      "label": { "ar": "خادم المتجر", "en": "Shop server" },
+      "summary": { "ar": "يستقبل طلبات الواجهة، يحفظ طلبات الشراء ويتعامل مع الدفع.", "en": "Answers the storefront's requests, stores orders and deals with payment." } },
+    { "id": "api.routes", "parent": "api", "kind": "feature", "paths": ["api/src/routes"],
+      "label": { "ar": "نقاط الوصول", "en": "Endpoints" },
+      "summary": { "ar": "العناوين التي تتصل بها الواجهة: المنتجات، الطلبات، الإدارة.", "en": "The addresses the storefront calls: products, orders, admin." } },
+    { "id": "api.services", "parent": "api", "kind": "library", "paths": ["api/src/services"],
+      "label": { "ar": "الدفع والبريد", "en": "Payments and email" },
+      "summary": { "ar": "تحصيل المبالغ وإرسال رسائل التأكيد.", "en": "Taking payment and sending confirmation emails." } },
+    { "id": "schema", "kind": "data", "paths": ["supabase/migrations"],
+      "label": { "ar": "هيكل البيانات", "en": "Data structure" },
+      "summary": { "ar": "تعريف جداول المنتجات والطلبات.", "en": "Defines the products and orders tables." } },
+    { "id": "tests", "kind": "test", "paths": ["api/tests"],
+      "label": { "ar": "الاختبارات", "en": "Tests" },
+      "summary": { "ar": "فحوص آلية تتأكد من أن الطلبات تعمل.", "en": "Automatic checks that orders work." } },
+    { "id": "db", "kind": "external", "packages": ["pg"],
+      "label": { "ar": "قاعدة البيانات", "en": "Database" },
+      "summary": { "ar": "حيث تُحفظ المنتجات والطلبات.", "en": "Where products and orders are kept." } },
+    { "id": "stripe", "kind": "external", "packages": ["stripe", "npm:@stripe/*"], "hosts": ["api.stripe.com"],
+      "label": "Stripe",
+      "summary": { "ar": "بوابة الدفع بالبطاقات.", "en": "Card payments." } },
+    { "id": "sendgrid", "kind": "external", "packages": ["npm:@sendgrid/*"],
+      "label": "SendGrid",
+      "summary": { "ar": "خدمة إرسال البريد الإلكتروني.", "en": "Sends the emails." } }
+  ],
+  "edges": [
+    { "from": "stripe", "to": "POST /api/webhooks/stripe", "kind": "http", "label": { "ar": "إشعار نجاح الدفع", "en": "payment succeeded" } },
+    { "from": "schema", "to": "db", "kind": "data", "label": { "ar": "ينشئ الجداول", "en": "creates the tables" } }
+  ],
+  "flows": [
+    { "id": "checkout",
+      "title": { "ar": "إتمام الشراء", "en": "Checkout" },
+      "description": { "ar": "من الضغط على زر الدفع حتى وصول رسالة التأكيد.", "en": "From the Pay button to the confirmation email." },
+      "steps": [
+        { "node": "web/src/pages/Checkout.jsx", "note": { "ar": "يضغط الزبون على «ادفع الآن».", "en": "The customer presses Pay now." } },
+        { "node": "web/src/lib/api.js", "note": { "ar": "ترسل الواجهة طلب الشراء إلى الخادم مع رمز تسجيل الدخول.", "en": "The storefront sends the order to the server with the sign-in token." } },
+        { "node": "POST /api/orders", "note": { "ar": "يسجّل الخادم الطلب بعد التأكد من هوية الزبون.", "en": "The server records the order after checking who the customer is." } },
+        { "node": "api/src/services/payments.js", "note": { "ar": "يُخصم المبلغ من البطاقة عبر Stripe.", "en": "The card is charged through Stripe." } },
+        { "node": "api/src/services/email.js", "note": { "ar": "تصل رسالة التأكيد إلى بريد الزبون.", "en": "The confirmation email reaches the customer." } }
+      ] }
+  ],
+  "tour": [
+    { "node": "web", "title": { "ar": "ابدأ من الواجهة", "en": "Start with the storefront" }, "note": { "ar": "هذا ما يراه زبائنك.", "en": "This is what your customers see." } },
+    { "node": "api", "title": { "ar": "ثم الخادم", "en": "Then the server" }, "note": { "ar": "هنا تُعالَج الطلبات والمدفوعات.", "en": "Orders and payments are handled here." } },
+    { "node": "db", "title": { "ar": "وأخيراً البيانات", "en": "And finally the data" }, "note": { "ar": "كل شيء يُحفظ هنا.", "en": "Everything is kept here." } }
+  ],
+  "notes": [
+    { "path": "api/src/routes/admin.js", "note": { "ar": "لا يتحقق من هوية من يحذف المنتجات.", "en": "Does not check who is removing products." }, "tags": ["hotspot"] }
+  ]
+}

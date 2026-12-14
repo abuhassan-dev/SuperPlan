@@ -1,0 +1,13 @@
+{
+  "name": "superplan",
+  "owner": { "name": "Mayon" },
+  "metadata": { "description": "SuperPlan: a multilingual, Arabic-first interactive map of your codebase." },
+  "plugins": [
+    {
+      "name": "superplan",
+      "source": "./",
+      "description": "An interactive map of your codebase in your own language, with a health check, impact analysis, screens, guided flows and recent-work highlights.",
+      "category": "productivity"
+    }
+  ]
+}

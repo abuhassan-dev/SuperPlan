@@ -1,0 +1,12 @@
+{
+  "updatedAt": "2026-12-14T10:30:00Z",
+  "tasks": [ {
+    "title": { "ar": "رسائل تأكيد الطلب", "en": "Order confirmation emails" },
+    "request": { "ar": "أرسل بريداً للزبون بعد نجاح الدفع", "en": "Email the customer after a successful payment" },
+    "summary": { "ar": "تُرسَل الآن رسالة تأكيد تلقائياً بعد تسجيل الطلب.", "en": "A confirmation email now goes out automatically once an order is recorded." },
+    "items": [
+      { "ref": "api/src/services/email.js", "change": "new", "note": { "ar": "جديد: يجهّز رسالة التأكيد ويرسلها.", "en": "New: builds the confirmation message and sends it." } },
+      { "ref": "POST /api/orders", "change": "changed", "note": { "ar": "يستدعي إرسال البريد بعد نجاح الدفع.", "en": "Now sends the email after the payment goes through." } }
+    ]
+  } ]
+}

@@ -1,0 +1,1 @@
+{ "name": "coffee-api", "private": true, "main": "src/server.js", "dependencies": { "express": "^4.19.0", "pg": "^8.12.0", "stripe": "^16.0.0", "@sendgrid/mail": "^8.1.0", "jsonwebtoken": "^9.0.0" } }

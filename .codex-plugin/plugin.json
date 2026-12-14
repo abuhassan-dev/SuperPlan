@@ -1,0 +1,25 @@
+{
+  "name": "superplan",
+  "version": "0.1.0",
+  "description": "An interactive map of your codebase in your own language (Arabic with full right-to-left layout, English, or any language you add), with a health check, impact analysis, screens, guided flows and recent-work highlights.",
+  "author": { "name": "Mayon" },
+  "license": "MIT",
+  "keywords": ["codebase", "architecture", "map", "visualization", "arabic", "rtl", "i18n", "onboarding", "security"],
+  "skills": "./skills/",
+  "requires_local_executor": true,
+  "interface": {
+    "displayName": "SuperPlan",
+    "shortDescription": "See how your app fits together, in your language",
+    "longDescription": "Codex reads your codebase and draws an interactive map of it. Every part, file, screen and endpoint gets a plain name and description in your own language, with full right-to-left layout for Arabic. It adds a health check with ready fix requests, impact analysis, screens, guided flows and highlights of what was just worked on.",
+    "developerName": "Mayon",
+    "category": "Developer Tools",
+    "capabilities": ["Interactive", "Read", "Write"],
+    "defaultPrompt": [
+      "Draw a superplan of this codebase",
+      "ارسم خريطة superplan لهذا المشروع بالعربية",
+      "Update the superplan with what we just changed"
+    ],
+    "brandColor": "#4f46e5",
+    "screenshots": []
+  }
+}

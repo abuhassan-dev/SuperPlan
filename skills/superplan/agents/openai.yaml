@@ -1,0 +1,4 @@
+interface:
+  display_name: "SuperPlan"
+  short_description: "Draw an interactive map of this codebase in your language"
+  default_prompt: "Use $superplan to draw a superplan of this codebase, or update the existing one, and open it."

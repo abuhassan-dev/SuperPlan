@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+/superplan/
+*.log
+brag-output*/
+examples/*/superplan/graph.json
+examples/*/superplan/index.html
+examples/*/superplan/.cache/
