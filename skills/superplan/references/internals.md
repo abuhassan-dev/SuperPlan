@@ -136,4 +136,4 @@ Every rule needs these three keys in **every** language folder; `tests/locales.t
 
 ## Tests
 
-`node --test tests/` from the repo root. One file per area (`tests/lang-python.test.mjs`, `tests/health-secrets.test.mjs`), built on `memoryContext` and small inline sources rather than large fixture trees.
+`npm test` from the repo root. One file per area (`tests/lang-python.test.mjs`, `tests/health-secrets.test.mjs`), built on `memoryContext` and small inline sources rather than large fixture trees.
