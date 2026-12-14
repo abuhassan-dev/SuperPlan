@@ -17,9 +17,9 @@ Every part, file, screen and endpoint gets a plain name and a one-line descripti
 
 [Install](#install) · [Quick start](#quick-start) · [Features](#features) · [What it reads](#what-it-reads) · [Health check](#health-check) · [Languages](#interface-languages) · [Commands](#commands) · [العربية](README.ar.md)
 
-<a href="assets/video/superplan-en.mp4"><img src="assets/video/superplan-en.jpg" alt="Watch the 43-second tour" width="820"></a>
+<a href="assets/video/superplan-en.mp4"><img src="assets/video/superplan-en.webp" alt="Watch the 43-second tour" width="820"></a>
 
-**▶ [Watch the 43-second tour](assets/video/superplan-en.mp4)**
+**▶ [Watch with sound](assets/video/superplan-en.mp4)**
 
 </div>
 
