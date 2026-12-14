@@ -19,9 +19,14 @@ function git(dir, args) {
   } catch { return null; }
 }
 
+// The same folder can be spelled two ways (a symlinked temp folder on macOS, a short name on Windows).
+function real(p) {
+  try { return fs.realpathSync.native(p); } catch { return path.resolve(p); }
+}
+
 function gitFiles(dir) {
   const top = git(dir, ['rev-parse', '--show-toplevel']);
-  if (top == null || path.resolve(top.trim()) !== path.resolve(dir)) return null;
+  if (top == null || real(top.trim()) !== real(dir)) return null;
   const out = git(dir, ['ls-files', '-co', '--exclude-standard', '-z']);
   return out == null ? null : out.split('\0').filter(Boolean);
 }

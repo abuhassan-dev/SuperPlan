@@ -43,7 +43,9 @@ function ask(prompt) {
   return new Promise((resolve, reject) => {
     const agent = askAgent();
     if (!agent) return reject(new Error('No coding agent CLI (claude, codex or opencode) was found on this computer.'));
-    const child = spawn(agent.bin, agent.ask(prompt), { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
+    // A script given as the agent is run with this Node, so it works where a file cannot be executed directly.
+    const script = /\.(mjs|cjs|js)$/i.test(agent.bin);
+    const child = spawn(script ? process.execPath : agent.bin, script ? [agent.bin, ...agent.ask(prompt)] : agent.ask(prompt), { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
     let outText = '', errText = '';
     const timer = setTimeout(() => { child.kill('SIGTERM'); reject(new Error('The agent took too long to answer.')); }, ASK_TIMEOUT_MS);
     child.stdout.on('data', (d) => { if (outText.length < 400000) outText += d; });
