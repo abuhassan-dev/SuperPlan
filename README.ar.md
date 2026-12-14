@@ -12,11 +12,9 @@
 
 يعمل مع **Claude Code** و **Codex** و **OpenCode** · يتطلب Node.js 18 أو أحدث · بلا أي اعتماديات · رخصة MIT
 
-<a href="assets/video/superplan-en.mp4"><img src="assets/video/superplan-en.webp" alt="شاهد الجولة في 43 ثانية" width="760"></a>
-
-▶ **[شاهده مع الصوت](assets/video/superplan-en.mp4)**
-
 </div>
+
+https://github.com/user-attachments/assets/79b8fc1c-7d7f-451b-b108-b3f5f95a6971
 
 <div dir="rtl">
 
