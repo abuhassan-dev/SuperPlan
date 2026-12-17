@@ -125,6 +125,22 @@ export default {
         if (rest) for (const part of rest[1].split(',')) { const nm = part.trim().split(/\s+as\s+/)[0].replace(/^\\/, ''); if (/^[\w\\]+$/.test(nm)) imports.push({ spec: nm, line }); }
       }
     }
+    // ---- traits used inside a class body: `use A, B;` or `use A { … }`. An action a route points at may
+    // live in one of them, so link() looks there too. Each is also a dependency of this file.
+    const ns = /(?:^|[\n;{}])[ \t]*namespace\s+([\w\\]+)/.exec(code)?.[1] || '';
+    const traits = [];
+    for (const m of code.matchAll(/(^|[\n;{}])[ \t]*use\s+(\\?[\w\\]+(?:\s*,\s*\\?[\w\\]+)*)\s*[;{]/g)) {
+      const at = m.index + m[1].length;
+      if (topDepth(at) !== 1) continue;
+      for (const raw of m[2].split(',').map((x) => x.trim()).filter(Boolean)) {
+        const first = raw.split('\\')[0];
+        const known = imports.find((i) => !i.kind && i.spec.split('\\').pop() === first);
+        const full = raw.startsWith('\\') ? raw.slice(1) : known ? known.spec + raw.slice(first.length) : (ns ? ns + '\\' : '') + raw;
+        if (traits.includes(full)) continue;
+        traits.push(full);
+        if (!imports.some((i) => i.spec === full)) imports.push({ spec: full, line: lineOf(at) });
+      }
+    }
     for (const m of code.matchAll(/\b(require|require_once|include|include_once)\b\s*\(?\s*/g)) {
       const s = m.index + m[0].length;
       const semi = code.indexOf(';', s);
@@ -420,6 +436,7 @@ export default {
     const facts = { frameworks: [...frameworks].sort() };
     hide(facts, '_views', views);
     hide(facts, '_ctorMw', ctorMw);
+    hide(facts, '_traits', traits);
     return { imports, exports, routes, requests, screens, facts };
   },
 
@@ -471,6 +488,27 @@ export default {
     const classFile = new Map();
     for (const f of files) for (const e of f.exports) if (e.kind === 'class' && (!classFile.has(e.name) || /Controllers?\//.test(f.path))) classFile.set(e.name, f);
     const byPath = new Map(files.map((f) => [f.path, f]));
+    // trait name -> the files that declare it; the full name picks between two traits of one short name
+    const typeFiles = new Map();
+    for (const f of files) for (const e of f.exports) if (e.kind === 'type') (typeFiles.get(e.name) || typeFiles.set(e.name, []).get(e.name)).push(f);
+    const traitFile = (full) => {
+      const segs = full.split('\\');
+      const list = typeFiles.get(segs[segs.length - 1]) || [];
+      let best = list[0] || null, score = 0;
+      for (const f of list) {
+        const parts = f.path.replace(/\.php$/, '').split('/');
+        let n = 0;
+        while (n < segs.length && n < parts.length && parts[parts.length - 1 - n] === segs[segs.length - 1 - n]) n++;
+        if (n > score) { best = f; score = n; }
+      }
+      return best;
+    };
+    /** The class's own file, then every trait it uses, traits of traits included. */
+    const withTraits = (cf) => {
+      const out = [cf];
+      for (let i = 0; i < out.length; i++) for (const t of out[i].facts?._traits || []) { const tf = traitFile(t); if (tf && !out.includes(tf)) out.push(tf); }
+      return out;
+    };
     const seen = new Set();
     for (const f of files) {
       for (const r of f.routes) {
@@ -487,11 +525,13 @@ export default {
           }
         }
         if (r.method !== 'GET' && r.method !== 'ANY') continue;
-        for (const v of cf.facts?._views || []) {
+        // The first file that defines the action wins: a method in the class overrides the trait's.
+        const owner = withTraits(cf).find((x) => (x.facts?._views || []).some((v) => v.fn === action)) || cf;
+        for (const v of owner.facts?._views || []) {
           if (v.fn !== action) continue;
-          const target = v.inertia ? inertiaFile(ctx, v.name) : viewFile(ctx, v.name, cf.path);
+          const target = v.inertia ? inertiaFile(ctx, v.name) : viewFile(ctx, v.name, owner.path);
           const host = (target && byPath.get(target)) || null;
-          const rec = host || cf;
+          const rec = host || owner;
           const key = rec.path + '|' + r.path + '|' + v.name;
           if (seen.has(key)) continue;
           seen.add(key);

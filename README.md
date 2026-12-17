@@ -9,7 +9,7 @@
 Your coding agent reads your codebase and draws an interactive map of it.<br>
 Every part, file, screen and endpoint gets a plain name and a one-line description.
 
-![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-006D5B)
+![Version 0.2.1](https://img.shields.io/badge/version-0.2.1-006D5B)
 ![Node 18+](https://img.shields.io/badge/node-18%2B-006D5B)
 ![Dependencies 0](https://img.shields.io/badge/dependencies-0-006D5B)
 ![Languages 10](https://img.shields.io/badge/language%20families-10-006D5B)

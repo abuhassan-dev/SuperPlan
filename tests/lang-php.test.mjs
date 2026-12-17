@@ -241,3 +241,27 @@ test('php: odd input does not throw', async () => {
   const f = await scanOne('x.php', "<?php Route::group([, function ( { Route::get('/x' <<<A\n");
   assert.equal(f.facts.error, undefined);
 });
+
+test('php: a controller action that lives in a trait still gives its screen', async () => {
+  const scan = await scanFiles({
+    'composer.json': COMPOSER,
+    'routes/web.php': "<?php\nuse App\\Http\\Controllers\\ThingController;\nRoute::get('/things', [ThingController::class, 'index']);\nRoute::get('/things/{id}', [ThingController::class, 'show']);\nRoute::get('/things/{id}/edit', [ThingController::class, 'edit']);\nRoute::get('/things/own', [ThingController::class, 'own']);\n",
+    'app/Http/Controllers/ThingController.php': "<?php\nnamespace App\\Http\\Controllers;\nuse App\\Http\\Controllers\\Things\\ShowsThings;\nuse Illuminate\\Http\\Request;\nclass ThingController extends Controller {\n  use ShowsThings, Things\\EditsThings;\n  public function own() { $f = function () use ($x) { return 1; }; return view('things.own'); }\n}\n",
+    'app/Http/Controllers/Things/ShowsThings.php': "<?php\nnamespace App\\Http\\Controllers\\Things;\ntrait ShowsThings {\n  use Deep\\ShowsOne;\n  public function index() {\n    return view('things.index');\n  }\n}\n",
+    'app/Http/Controllers/Things/Deep/ShowsOne.php': "<?php\nnamespace App\\Http\\Controllers\\Things\\Deep;\nuse App\\Http\\Controllers\\Things\\ShowsThings;\ntrait ShowsOne {\n  use ShowsThings;\n  public function show() { return view('things.show'); }\n}\n",
+    'app/Http/Controllers/Things/EditsThings.php': "<?php\nnamespace App\\Http\\Controllers\\Things;\ntrait EditsThings {\n  public function edit() { return view('things.edit'); }\n}\n",
+    // Same short name elsewhere: must not be picked for ThingController.
+    'app/Other/ShowsThings.php': "<?php\nnamespace App\\Other;\ntrait ShowsThings {\n  public function index() { return view('wrong.index'); }\n}\n",
+    'resources/views/things/edit.blade.php': '<div></div>\n',
+  });
+  const screens = scan.files.flatMap((f) => f.screens.map((s) => `${s.route} ${s.name} ${f.path}:${s.line}`)).sort();
+  assert.deepEqual(screens, [
+    '/things things.index app/Http/Controllers/Things/ShowsThings.php:6',
+    '/things/:id things.show app/Http/Controllers/Things/Deep/ShowsOne.php:6',
+    '/things/:id/edit things.edit resources/views/things/edit.blade.php:1',
+    '/things/own things.own app/Http/Controllers/ThingController.php:7',
+  ]);
+  const ctl = scan.files.find((f) => f.path === 'app/Http/Controllers/ThingController.php');
+  assert.ok(ctl.imports.some((i) => i.to === 'app/Http/Controllers/Things/EditsThings.php'), 'a trait used without a top-level import is still a dependency');
+  assert.equal(ctl.imports.filter((i) => i.to === 'app/Http/Controllers/Things/ShowsThings.php').length, 1);
+});

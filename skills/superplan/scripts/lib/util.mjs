@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 export const OUT_DIR = 'superplan';
 
 export const hash = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 16);

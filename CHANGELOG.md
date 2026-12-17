@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- **Laravel screens behind traits.** A route whose controller action is defined in a trait (`use ShowsThings;` in the class body, traits of traits included) now gives its screen; before, those pages were missing from the map. A trait a class uses is also counted as a dependency of that file.
+
 ## 0.2.0
 
 - **Check.** `check.mjs` runs the health rules on their own, with no map and no agent: a baseline so only new findings are reported (and fixed ones counted), `--base <ref>` to look only at changed files, an exit code for CI, and SARIF output. Every finding now has an id that survives edits elsewhere in its file.
