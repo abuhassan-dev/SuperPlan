@@ -9,6 +9,7 @@
 Your coding agent reads your codebase and draws an interactive map of it.<br>
 Every part, file, screen and endpoint gets a plain name and a one-line description.
 
+![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-006D5B)
 ![Node 18+](https://img.shields.io/badge/node-18%2B-006D5B)
 ![Dependencies 0](https://img.shields.io/badge/dependencies-0-006D5B)
 ![Languages 10](https://img.shields.io/badge/language%20families-10-006D5B)
@@ -95,6 +96,7 @@ node skills/superplan/scripts/open.mjs examples/coffee-shop
 | **Plain language** | "Takes card payments at checkout", not "Stripe API wrapper". One switch shows the developer view. |
 | **Your language** | The map's text is written in your language and the interface follows it. Arabic gets a real right-to-left layout: the diagram itself mirrors. |
 | **Health check** | 32 checks, a 0–100 score, and a ready fix request for every finding. |
+| **Check, dependencies, deep audit** | The same checks from a terminal or CI with a baseline and SARIF; known vulnerabilities in locked packages; and a low-token audit where your agent reads only the riskiest lines. |
 | **File by file** | A file browser with the folder tree on one side and the notes on the chosen file on the other: findings, recent changes, and a fix request. |
 | **What depends on this?** | Pick anything and see every file, screen and endpoint that relies on it before you change it. |
 | **Start from a screen** | Pick a page you know and see everything behind it, down to the database and outside services. |

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - **Check.** `check.mjs` runs the health rules on their own, with no map and no agent: a baseline so only new findings are reported (and fixed ones counted), `--base <ref>` to look only at changed files, an exit code for CI, and SARIF output. Every finding now has an id that survives edits elsewhere in its file.
 - **Dependency advisories.** `deps.mjs` reads thirteen lockfile formats across seven ecosystems and, only with `--online`, asks the public OSV database which locked versions have known vulnerabilities.

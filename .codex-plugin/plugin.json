@@ -1,6 +1,6 @@
 {
   "name": "superplan",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "An interactive map of your codebase in your own language (Arabic with full right-to-left layout, English, or any language you add), with a health check, impact analysis, screens, guided flows and recent-work highlights.",
   "author": { "name": "Mayon" },
   "license": "MIT",
