@@ -34,7 +34,7 @@ SuperPlan draws the diagram nobody drew, explains it in words you would use your
 | **Works in** | Claude Code, Codex, OpenCode |
 | **Needs** | Node.js 18 or newer |
 | **Dependencies** | None |
-| **Runs** | Entirely on your computer |
+| **Runs** | Entirely on your computer (one opt-in command checks package versions online) |
 | **Output** | One self-contained HTML file you can send to anyone |
 | **License** | MIT |
 
@@ -95,6 +95,7 @@ node skills/superplan/scripts/open.mjs examples/coffee-shop
 | **Plain language** | "Takes card payments at checkout", not "Stripe API wrapper". One switch shows the developer view. |
 | **Your language** | The map's text is written in your language and the interface follows it. Arabic gets a real right-to-left layout: the diagram itself mirrors. |
 | **Health check** | 32 checks, a 0–100 score, and a ready fix request for every finding. |
+| **File by file** | A file browser with the folder tree on one side and the notes on the chosen file on the other: findings, recent changes, and a fix request. |
 | **What depends on this?** | Pick anything and see every file, screen and endpoint that relies on it before you change it. |
 | **Start from a screen** | Pick a page you know and see everything behind it, down to the database and outside services. |
 | **Flows and a tour** | Step-by-step walks through the journeys that matter, and a one-minute "start here". |
@@ -132,6 +133,16 @@ It is pattern matching, not a compiler: it catches the common shapes well and mi
 | **Structure** | 3 | Import cycles, files everything leans on, unused files |
 
 A check of common mistakes, not a security audit.
+
+### Beyond the map
+
+| Level | Command | Cost | What it adds |
+|---|---|---|---|
+| **Check** | `check.mjs` | Seconds, no tokens | The same checks from a terminal or CI, with a baseline so only new findings are reported, and SARIF output |
+| **Dependencies** | `deps.mjs --online` | Seconds, no tokens | Known vulnerabilities in your locked package versions, from the public OSV database |
+| **Deep audit** | `audit.mjs` + your agent | A few thousand tokens | Your agent reads only the riskiest lines, cut out by a script, then a second check confirms or drops each note |
+
+Details and a ready CI workflow: [docs/audit.md](docs/audit.md).
 
 ## Interface languages
 
@@ -176,6 +187,9 @@ All under `skills/superplan/scripts/`. Your agent runs them for you; they also w
 | `query.mjs` | Answer questions about the map from the terminal |
 | `translate.mjs` | Write worksheets to translate an existing map |
 | `config.mjs` | Save your default language |
+| `check.mjs` | Run the health check alone: baseline, changed files only, CI exit code, SARIF |
+| `deps.mjs` | List locked dependencies; with `--online`, check them for known vulnerabilities |
+| `audit.mjs` | Plan a low-token deep audit, and prepare its second check |
 | `open.mjs` | Open the map in your browser |
 
 ## Develop

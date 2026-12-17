@@ -6,6 +6,8 @@ Nothing, from SuperPlan itself. The scripts make no network requests. The map is
 
 Your coding agent reads your code to write the map's text, exactly as it does for any other task you give it, under that agent's own terms.
 
+One command is the exception, and only when you ask for it: `deps.mjs --online` checks your locked dependency versions against the public OSV advisory database (api.osv.dev). It sends public package names and versions and nothing else: no code, no file paths, no project name. Without `--online` the same command only lists the packages and sends nothing. Your agent is told to ask you before running it online.
+
 ## What is written
 
 Only inside `superplan/` in your project:

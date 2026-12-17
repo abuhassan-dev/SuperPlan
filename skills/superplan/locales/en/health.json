@@ -14,84 +14,34 @@
       "info": "For your information"
     },
     "rules": {
-      "secret-in-code": {
-        "title": "A secret key is written in the code",
-        "what": "{name} {variantText} Anyone who can see the code, including anyone it is shared with or any copy that leaks, can use it to act as you: spend money, read your data or send messages in your name.",
-        "fix": "In {file} at line {line}, the secret {name} is written directly in the code. Move it into an environment variable (for example in a .env file that git ignores) and read it from there instead. Make sure .env is listed in .gitignore and add the variable name with an empty value to .env.example. Then tell me which service this secret belongs to and exactly where I must create a new one and switch off the old one, because the old one has already been exposed. Confirm it worked by searching the whole project for the old value and showing me that it no longer appears anywhere.",
-        "variants": {
-          "service-key": "is a secret key for an outside service, typed straight into this file.",
-          "password-like": "looks like a real password or access token, typed straight into this file."
-        }
-      },
-      "env-file-committed": {
-        "title": "Your private settings file is shared with the code",
-        "what": "{file} holds {count} real passwords or keys and is part of the project files, so everyone who gets a copy of the code also gets these secrets.",
-        "fix": "The file {file} contains {count} real secrets and is tracked by git. Stop tracking it without deleting my local copy (use git rm --cached, not a normal delete), add it to .gitignore, and create a .env.example with the same variable names but empty values. Then list every key in it and tell me where to create a replacement for each one, since the old values were exposed. Confirm it worked by showing that git status no longer lists {file} as tracked and that .gitignore covers it."
-      },
-      "secret-in-browser": {
-        "title": "A secret key is sent to visitors' browsers",
-        "what": "{name} {variantText} Anything that reaches the browser or the phone app can be read by anyone who opens it, so this key is effectively public.",
-        "fix": "{name} is exposed to the browser or app ({file}, line {line}). Make sure this secret is only ever used in server-side code: rename it without the public prefix (NEXT_PUBLIC_, VITE_, REACT_APP_, EXPO_PUBLIC_, PUBLIC_ …) if it has one, move the code that needs it into a server route or server function, and have the browser call that route instead. Then tell me where to create a new key, because the current one has been visible to visitors. Confirm it worked by building the app and searching the built client files for the variable name and the key value: neither should appear.",
-        "variants": {
-          "public-prefix": "has a name prefix that tells the build tool to copy it into the code sent to the browser, even though its name says it is secret.",
-          "client-code": "is a server-only key, but it is used in code that runs in the browser or on the user's phone."
-        }
-      },
-      "endpoint-no-signin": {
-        "title": "Anyone can change data without signing in",
-        "what": "The {method} {path} endpoint changes data, but nothing checks that the caller is signed in. Anyone who finds the address can use it, for example to change or delete other people's records.",
-        "fix": "The endpoint {method} {path} in {file} (line {line}) changes data but has no sign-in check. Add the same authentication check the project already uses for its other protected endpoints, so that unsigned requests get a 401 response, and also check that the signed-in user is allowed to change this particular record. If this endpoint is meant to be public, explain why instead of changing it. Confirm it worked by showing me a request without a session getting 401 and a request with a valid session still working."
-      },
       "admin-endpoint-open": {
         "title": "An admin endpoint is open to everyone",
         "what": "{method} {path} looks like an admin or internal function, but nothing checks who is calling it. Anyone on the internet who guesses the address could use powers meant only for you.",
         "fix": "The admin/internal endpoint {method} {path} in {file} (line {line}) has no sign-in check. Protect it so only signed-in administrators can use it: check the session and the user's admin role on the server, and return 401 for signed-out callers and 403 for signed-in non-admins. Confirm it worked by showing three requests: no session (401), a normal user (403) and an admin (works)."
       },
-      "supabase-table-open": {
-        "title": "A database table is open to anyone",
-        "what": "The table {table} {variantText} Your Supabase public (anon) key is inside your website, so anyone can use it to talk to the database directly.",
-        "fix": "In my Supabase SQL ({file}, line {line}) the table {table} is not protected. Write a new migration that enables row level security on {table} and adds policies so users can only read and change their own rows (for example using auth.uid()), and replace any policy that uses using (true) for insert, update or delete. Do not drop or empty the table. Confirm it worked by showing the policies and explaining what a signed-out visitor and a signed-in user can each do now.",
+      "audit-note": {
+        "title": "Deep audit: {title}",
+        "what": "{what} Status: {variantText}",
+        "fix": "In {file} (line {line}): {fix} First check that the problem is real by reading the code around that line. Then fix it, tell me in plain words what you changed, and show how I can check it worked. Do not delete any data.",
         "variants": {
-          "no-rls": "is created without row level security, so anyone with the public key can read and change every row.",
-          "open-policy": "has a policy that lets anyone, even signed-out visitors, add, change or delete rows."
+          "confirmed": "Found in the deep audit and confirmed by a second, independent check.",
+          "unconfirmed": "Found in the deep audit by reading the code; not yet checked a second time."
         }
       },
-      "firebase-rules-open": {
-        "title": "Your Firebase data is open to the whole internet",
-        "what": "The {what} security rules in {file} {variantText} Anyone can do this without your app, straight from their own computer.",
-        "fix": "The Firebase {what} rules in {file} (line {line}) are open. Rewrite them so that only signed-in users can read and write, and each user can only touch their own documents (for example match on request.auth.uid). Keep any data that really must be public read-only. Do not delete any data. Confirm it worked by running the rules in the Firebase emulator or the Rules Playground and showing that a signed-out request is denied and a signed-in owner is allowed.",
-        "variants": {
-          "open-all": "let anyone read and change everything.",
-          "open-write": "let anyone add, change or delete data.",
-          "open-read-all": "let anyone read the whole database.",
-          "expiring": "use the temporary \"test mode\" rule that lets anyone read and change everything until a date, after which your app will suddenly stop working.",
-          "rtdb-root": "let anyone read or change the whole database from the top."
-        }
-      },
-      "webhook-unverified": {
-        "title": "Fake payment or event messages would be believed",
-        "what": "{file} receives webhook messages at {path} but never checks that they really come from the service that should send them. Anyone could send a fake \"payment succeeded\" or similar message and your app would act on it.",
-        "fix": "The webhook handler in {file} (line {line}, path {path}) does not verify the signature of incoming messages. Add the official signature check of the service that sends them (for Stripe: stripe.webhooks.constructEvent with the raw request body and the webhook signing secret read from an environment variable), reject anything that fails with status 400, and make sure the raw body is used before any JSON parsing. Confirm it worked by sending a test event from the provider's dashboard or CLI (it should succeed) and a hand-made request without a valid signature (it should get 400)."
+      "circular-imports": {
+        "title": "Files depend on each other in a loop",
+        "what": "These files import each other in a circle: {chain}. Loops like this ({count} files are involved) can make parts of the app load in the wrong order and fail in confusing ways.",
+        "fix": "There is an import loop: {chain} ({count} files involved, starting in {file}). Break it by moving the shared pieces into a separate file that both sides can import, or by passing the dependency in instead of importing it. Do not change behaviour. Confirm it worked by showing the new import structure and that the app still builds and its tests pass."
       },
       "cors-wide-open": {
         "title": "Any website can make signed-in requests to your server",
         "what": "The CORS settings in {file} accept requests from every website and also allow cookies or sign-in details. A malicious site your users visit could quietly act on their accounts.",
         "fix": "In {file} (line {line}) CORS allows any origin together with credentials. Replace the wildcard with an explicit list of the website addresses that really need access (for example read from an ALLOWED_ORIGINS environment variable), and keep credentials only if the app uses cookies. Confirm it worked by showing that a request with Origin: https://example.com is refused while my own site's address still works."
       },
-      "sql-built-from-input": {
-        "title": "A database query is built by gluing text together",
-        "what": "In {file} a database query is built by pasting values into the SQL text ({call}). If any of those values come from a visitor, they can rewrite the query to read, change or delete your data (SQL injection).",
-        "fix": "In {file} at line {line}, the query passed to {call} is built by inserting variables into the SQL string. Rewrite it to use parameters or placeholders (for example ? or $1 with a separate values list, or the ORM's safe query builder), so values are never part of the SQL text. Do the same for any similar queries in that file. Confirm it worked by showing the new code and by testing it with a value like ' OR 1=1 -- which must be treated as plain text and return no extra rows."
-      },
       "dangerous-eval": {
         "title": "Text is run as code or as a system command",
         "what": "{file} runs text as a program or a shell command ({call}), and that text is not fixed. If any part of it can come from a user, they could run their own commands on your server or in your users' browsers.",
         "fix": "In {file} at line {line}, {call} runs text that is built at runtime. Replace it with a safe alternative: parse data with a proper parser (JSON.parse, ast.literal_eval, yaml.safe_load), call programs with a fixed command and a list of arguments instead of a shell string, and never pass user input to eval-like functions. Confirm it worked by showing the new code and explaining why user input can no longer be executed."
-      },
-      "unsafe-html": {
-        "title": "Content is shown as raw HTML without cleaning",
-        "what": "{file} inserts content as raw HTML ({how}). If that content can come from a user (a comment, a profile, a message), they can hide a script in it that runs in other people's browsers and steals their accounts.",
-        "fix": "In {file} at line {line}, content is inserted as raw HTML using {how}. If it does not need to be HTML, show it as plain text instead. If it must be HTML, clean it first with a well-known sanitiser (for example DOMPurify in the browser, bleach in Python) and only allow safe tags. Confirm it worked by entering <img src=x onerror=alert(1)> as the content and showing that no alert appears."
       },
       "debug-in-production": {
         "title": "Developer debug mode is switched on",
@@ -106,56 +56,13 @@
           "android-debuggable": "marks the Android app as debuggable, so anyone with the phone can inspect and change it while it runs."
         }
       },
-      "weak-password-hash": {
-        "title": "Passwords are stored in an easy-to-crack way",
-        "what": "{file} {variantText} If your database ever leaks, most of your users' passwords could be recovered within hours, and people reuse passwords on other sites.",
-        "fix": "In {file} at line {line}, passwords are not stored safely ({algo}). Switch to a slow password hashing function made for this (bcrypt, argon2 or scrypt, using the language's standard library for it), and compare passwords with that library's verify function. Existing users must keep working: upgrade each stored password to the new hash the next time that user signs in successfully, and do not delete any user data. Confirm it worked by showing sign-up and sign-in still work and that the stored value now starts with the new hash's prefix (for example $2b$ or $argon2id$).",
+      "dependency-advisory": {
+        "title": "A package with a publicly known security hole: {name}",
+        "what": "{name} {version}, locked in {file}, is listed in the public advisory database as vulnerable ({advisory}). {summary} In short: {variantText}",
+        "fix": "The package {name} at version {version} (locked in {file}) has a known vulnerability, {advisory}. Update it to a release without the problem, using the package manager so the lockfile is updated too; if it is pulled in by another package, update that one or add an override. If no fixed release exists, tell me my options (replace it, or limit how it is used). Confirm it worked by running the install and the tests, and by showing the new locked version.",
         "variants": {
-          "weak-hash": "turns passwords into a fast hash (like md5 or sha256), which modern computers can guess billions of times a second.",
-          "plain-text": "compares the password the user typed directly with the stored one, which means passwords are kept as plain text."
-        }
-      },
-      "jwt-weak": {
-        "title": "Sign-in tokens could be forged",
-        "what": "{file} handles sign-in tokens (JWT) in a weak way: {variantText} An attacker could create a token that makes them look like any user, including an admin.",
-        "fix": "In {file} at line {line}, the JWT handling is weak ({issue}). Use a long random secret (at least 32 characters) read from an environment variable, allow only the specific signing algorithm you use (for example HS256 or RS256, never none), always verify the signature, and keep expiry checks on with a sensible lifetime. Then tell me how to set the new secret; existing sessions will need to sign in again. Confirm it worked by showing that a token signed with a different secret, or an expired one, is rejected.",
-        "variants": {
-          "hardcoded-secret": "the secret used to sign them is short and written in the code, so anyone who sees it can make their own tokens.",
-          "alg-none": "tokens with no signature at all (algorithm \"none\") are accepted.",
-          "no-verify": "the signature check is switched off, so any token is trusted.",
-          "no-expiry": "expired tokens are still accepted, so a stolen token works forever."
-        }
-      },
-      "insecure-transport": {
-        "title": "Data travels without proper encryption",
-        "what": "{file} {variantText} Someone on the same network (public Wi-Fi, for example) could read or change the data on the way.",
-        "fix": "In {file} at line {line} the connection is not protected ({what}). Use https:// addresses for every outside service, turn certificate checking back on (remove settings like rejectUnauthorized: false, verify=False or InsecureSkipVerify), and on mobile remove the setting that allows unencrypted traffic. If a connection only works with checking turned off, tell me why so I can fix the certificate instead. Confirm it worked by showing the changed lines and that the app still connects.",
-        "variants": {
-          "http-url": "sends requests to an outside server over plain http://, which is not encrypted.",
-          "tls-off": "switches off the security certificate check, so it would happily talk to an impostor server.",
-          "android-cleartext": "allows the Android app to send data without encryption.",
-          "ios-arbitrary-loads": "turns off the iPhone's protection that forces encrypted connections."
-        }
-      },
-      "missing-rate-limit": {
-        "title": "Nothing stops someone guessing passwords over and over",
-        "what": "The project has {count} sign-in style endpoints (log in, sign up, password reset, codes) and no limit on how often they can be called. A script could try thousands of passwords or codes per minute.",
-        "fix": "My project has {count} sign-in related endpoints (the first is in {file}, line {line}) and no rate limiting. Add rate limiting using the standard library for this framework, for example at most 5 attempts per minute per IP address and per account on log-in, sign-up, password reset and code checks, returning status 429 when the limit is hit. Confirm it worked by showing that the sixth quick attempt in a row gets 429 and normal use still works."
-      },
-      "file-upload-unchecked": {
-        "title": "File uploads accept any file of any size",
-        "what": "The upload code in {file} ({lib}) does not limit the size or the type of files. Someone could fill up your storage, crash the server with a huge file, or upload a harmful file.",
-        "fix": "The upload handling in {file} (line {line}, using {lib}) has no size or type limits. Add a maximum file size that fits the feature (for example 5 MB for images) and accept only the file types the feature needs, checking the real content type, not just the file name. Return a clear error for anything else. Confirm it worked by trying a file that is too big and a file of the wrong type (both refused) and a normal file (accepted)."
-      },
-      "docker-runs-as-root": {
-        "title": "The server container is set up unsafely",
-        "what": "In {file}, {variantText} If someone breaks into the app, this makes the damage much worse.",
-        "fix": "In {file} (line {line}) the Dockerfile has this problem: {issue}. Fix it: create a normal user and add a USER line in the final stage so the app does not run as root, replace ADD with a URL by a download step that checks the file (or COPY of a file in the project), and remove any secrets from ENV/ARG lines, passing them at run time instead. Confirm it worked by building the image and showing that whoami inside the container is not root and that docker history shows no secret values.",
-        "variants": {
-          "no-user": "the app runs as the all-powerful root user because the final stage never switches to a normal user.",
-          "user-root": "the app is set to run as the all-powerful root user.",
-          "add-url": "a file is downloaded from the internet during the build without any check that it is the right file.",
-          "baked-secret": "a secret value is written into the image, where anyone who gets the image can read it."
+          "fixed": "a release that fixes it is available, so updating removes the risk.",
+          "nofix": "no fixed release is known yet, so the package may need replacing or fencing in."
         }
       },
       "dependency-risk": {
@@ -169,60 +76,48 @@
           "install-script": "an install script downloads something from the internet and runs it straight away."
         }
       },
-      "request-goes-nowhere": {
-        "title": "The app calls an address that does not exist",
-        "what": "{file} sends a {method} request to {url}, but no endpoint in this project answers that address. This feature will fail with a \"not found\" error.",
-        "fix": "In {file} at line {line}, the app sends {method} {url}, but I can't find a matching endpoint in the project. Check whether the address or method has a typo, whether the endpoint was renamed or never built, and fix whichever side is wrong. Confirm it worked by running the feature and showing that the request now gets a successful response."
-      },
-      "unhandled-request-failure": {
-        "title": "A failed network request is not handled",
-        "what": "{file} calls a server but does nothing if the call fails or returns an error. When the internet is slow or the server has a problem, users will see a blank or frozen screen instead of a helpful message.",
-        "fix": "In {file} at line {line}, a fetch/axios request has no error handling. Wrap it so failures are caught (try/catch or .catch), check the response status before using the data, and show the user a clear message with a way to try again. Apply the same pattern to the other requests in that file. Confirm it worked by simulating the server being down and showing the friendly error instead of a crash."
+      "docker-runs-as-root": {
+        "title": "The server container is set up unsafely",
+        "what": "In {file}, {variantText} If someone breaks into the app, this makes the damage much worse.",
+        "fix": "In {file} (line {line}) the Dockerfile has this problem: {issue}. Fix it: create a normal user and add a USER line in the final stage so the app does not run as root, replace ADD with a URL by a download step that checks the file (or COPY of a file in the project), and remove any secrets from ENV/ARG lines, passing them at run time instead. Confirm it worked by building the image and showing that whoami inside the container is not root and that docker history shows no secret values.",
+        "variants": {
+          "no-user": "the app runs as the all-powerful root user because the final stage never switches to a normal user.",
+          "user-root": "the app is set to run as the all-powerful root user.",
+          "add-url": "a file is downloaded from the internet during the build without any check that it is the right file.",
+          "baked-secret": "a secret value is written into the image, where anyone who gets the image can read it."
+        }
       },
       "empty-catch": {
         "title": "Errors are silently ignored",
         "what": "{file} catches errors and then does nothing with them. When something goes wrong here, nobody will know, and the problem will be much harder to find.",
         "fix": "In {file} at line {line}, there is an empty error handler. At minimum log the error with enough context to find it later, and decide whether the user should see a message or the error should be passed on. If ignoring it really is intended, add a short comment saying why. Confirm it worked by showing the new handler."
       },
-      "placeholder-code": {
-        "title": "An unfinished placeholder is still in the app",
-        "what": "{name} in {file} is only a placeholder (a to-do, a \"not implemented\" error or an empty \"ok\" answer). The feature that relies on it looks like it works but does nothing.",
-        "fix": "In {file} at line {line}, {name} is a stub that does not do its job yet. Look at how the rest of the app uses it, then implement it properly (validation, the actual database or service work, and clear errors). If it is no longer needed, tell me what uses it before removing anything. Confirm it worked by calling it with realistic input and showing the real result."
+      "endpoint-no-signin": {
+        "title": "Anyone can change data without signing in",
+        "what": "The {method} {path} endpoint changes data, but nothing checks that the caller is signed in. Anyone who finds the address can use it, for example to change or delete other people's records.",
+        "fix": "The endpoint {method} {path} in {file} (line {line}) changes data but has no sign-in check. Add the same authentication check the project already uses for its other protected endpoints, so that unsigned requests get a 401 response, and also check that the signed-in user is allowed to change this particular record. If this endpoint is meant to be public, explain why instead of changing it. Confirm it worked by showing me a request without a session getting 401 and a request with a valid session still working."
       },
-      "unused-file": {
-        "title": "This file seems to be unused",
-        "what": "Nothing in the project imports {file}, and it is not a page, an endpoint or a starting point. It may be leftover code that only adds confusion.",
-        "fix": "Check whether {file} is still used anywhere: search for its name, and check config files, scripts and anything that loads files by name. If it really is unused, tell me what it contains and suggest whether to keep it or remove it; don't remove it without my OK. Confirm by showing the search results."
+      "env-file-committed": {
+        "title": "Your private settings file is shared with the code",
+        "what": "{file} holds {count} real passwords or keys and is part of the project files, so everyone who gets a copy of the code also gets these secrets.",
+        "fix": "The file {file} contains {count} real secrets and is tracked by git. Stop tracking it without deleting my local copy (use git rm --cached, not a normal delete), add it to .gitignore, and create a .env.example with the same variable names but empty values. Then list every key in it and tell me where to create a replacement for each one, since the old values were exposed. Confirm it worked by showing that git status no longer lists {file} as tracked and that .gitignore covers it."
       },
-      "circular-imports": {
-        "title": "Files depend on each other in a loop",
-        "what": "These files import each other in a circle: {chain}. Loops like this ({count} files are involved) can make parts of the app load in the wrong order and fail in confusing ways.",
-        "fix": "There is an import loop: {chain} ({count} files involved, starting in {file}). Break it by moving the shared pieces into a separate file that both sides can import, or by passing the dependency in instead of importing it. Do not change behaviour. Confirm it worked by showing the new import structure and that the app still builds and its tests pass."
+      "file-upload-unchecked": {
+        "title": "File uploads accept any file of any size",
+        "what": "The upload code in {file} ({lib}) does not limit the size or the type of files. Someone could fill up your storage, crash the server with a huge file, or upload a harmful file.",
+        "fix": "The upload handling in {file} (line {line}, using {lib}) has no size or type limits. Add a maximum file size that fits the feature (for example 5 MB for images) and accept only the file types the feature needs, checking the real content type, not just the file name. Return a clear error for anything else. Confirm it worked by trying a file that is too big and a file of the wrong type (both refused) and a normal file (accepted)."
       },
-      "oversized-file": {
-        "title": "This file has grown very large",
-        "what": "{file} has {lines} lines. Files this big are hard to understand and change safely, by people and by AI assistants alike, and mistakes hide easily in them.",
-        "fix": "{file} has {lines} lines. Suggest a plan to split it into smaller files by responsibility (for example separate components, helpers and data access), then do it step by step without changing behaviour, updating all imports. Confirm it worked by showing the new file layout and that the app still builds and works."
-      },
-      "hub-file": {
-        "title": "Too much of the app runs through one file",
-        "what": "{file} is used by {importers} files and itself uses {imports}. Almost any change here can affect large parts of the app.",
-        "fix": "{file} is imported by {importers} files and imports {imports} project files. Suggest how to split it into smaller, focused modules so that each part of the app only depends on what it needs, then do it gradually without changing behaviour. Confirm it worked by showing the new structure and that the app still builds."
-      },
-      "no-tests": {
-        "title": "There are no automated tests",
-        "what": "The project has {files} code files and no tests. Every change has to be checked by hand, so things can break without anyone noticing.",
-        "fix": "My project has {files} code files and no automated tests. Set up the standard test tool for this stack and write a first small set of tests for the most important flows (for example sign-in, saving data and payments, if they exist). Add a command to run them and explain how. Confirm it worked by running the tests and showing them pass."
-      },
-      "missing-env-example": {
-        "title": "Required settings are not written down",
-        "what": "The code needs {count} settings from environment variables ({names}), but there is no .env.example or setup notes listing them. Setting the project up on a new computer or server will be guesswork.",
-        "fix": "My code reads {count} environment variables ({names}, the first one in {file}) but there is no .env.example. Create a .env.example listing every variable the code reads, with empty or safe example values (never real secrets) and a one-line comment explaining each one, and mention it in the README setup steps. Confirm it worked by showing the file and that every variable the code reads is in it."
-      },
-      "todo-hotspot": {
-        "title": "Lots of unfinished notes in one file",
-        "what": "{file} has {count} TODO/FIXME/HACK notes. That usually marks work that was left unfinished or fragile.",
-        "fix": "{file} contains {count} TODO/FIXME/HACK comments. List them with a short explanation of each, group them by risk, and fix the ones that affect users or security first. Confirm by showing the list and what was resolved."
+      "firebase-rules-open": {
+        "title": "Your Firebase data is open to the whole internet",
+        "what": "The {what} security rules in {file} {variantText} Anyone can do this without your app, straight from their own computer.",
+        "fix": "The Firebase {what} rules in {file} (line {line}) are open. Rewrite them so that only signed-in users can read and write, and each user can only touch their own documents (for example match on request.auth.uid). Keep any data that really must be public read-only. Do not delete any data. Confirm it worked by running the rules in the Firebase emulator or the Rules Playground and showing that a signed-out request is denied and a signed-in owner is allowed.",
+        "variants": {
+          "open-all": "let anyone read and change everything.",
+          "open-write": "let anyone add, change or delete data.",
+          "open-read-all": "let anyone read the whole database.",
+          "expiring": "use the temporary \"test mode\" rule that lets anyone read and change everything until a date, after which your app will suddenly stop working.",
+          "rtdb-root": "let anyone read or change the whole database from the top."
+        }
       },
       "gitignore-gaps": {
         "title": "Private files are not kept out of git",
@@ -233,6 +128,129 @@
           "node-modules": "The node_modules folder (downloaded packages) is part of the project files, which makes the project huge and hard to manage.",
           "key-file": "A private key, signing keystore or service-account file is part of the project files; whoever has it can sign apps or act as your server."
         }
+      },
+      "hub-file": {
+        "title": "Too much of the app runs through one file",
+        "what": "{file} is used by {importers} files and itself uses {imports}. Almost any change here can affect large parts of the app.",
+        "fix": "{file} is imported by {importers} files and imports {imports} project files. Suggest how to split it into smaller, focused modules so that each part of the app only depends on what it needs, then do it gradually without changing behaviour. Confirm it worked by showing the new structure and that the app still builds."
+      },
+      "insecure-transport": {
+        "title": "Data travels without proper encryption",
+        "what": "{file} {variantText} Someone on the same network (public Wi-Fi, for example) could read or change the data on the way.",
+        "fix": "In {file} at line {line} the connection is not protected ({what}). Use https:// addresses for every outside service, turn certificate checking back on (remove settings like rejectUnauthorized: false, verify=False or InsecureSkipVerify), and on mobile remove the setting that allows unencrypted traffic. If a connection only works with checking turned off, tell me why so I can fix the certificate instead. Confirm it worked by showing the changed lines and that the app still connects.",
+        "variants": {
+          "http-url": "sends requests to an outside server over plain http://, which is not encrypted.",
+          "tls-off": "switches off the security certificate check, so it would happily talk to an impostor server.",
+          "android-cleartext": "allows the Android app to send data without encryption.",
+          "ios-arbitrary-loads": "turns off the iPhone's protection that forces encrypted connections."
+        }
+      },
+      "jwt-weak": {
+        "title": "Sign-in tokens could be forged",
+        "what": "{file} handles sign-in tokens (JWT) in a weak way: {variantText} An attacker could create a token that makes them look like any user, including an admin.",
+        "fix": "In {file} at line {line}, the JWT handling is weak ({issue}). Use a long random secret (at least 32 characters) read from an environment variable, allow only the specific signing algorithm you use (for example HS256 or RS256, never none), always verify the signature, and keep expiry checks on with a sensible lifetime. Then tell me how to set the new secret; existing sessions will need to sign in again. Confirm it worked by showing that a token signed with a different secret, or an expired one, is rejected.",
+        "variants": {
+          "hardcoded-secret": "the secret used to sign them is short and written in the code, so anyone who sees it can make their own tokens.",
+          "alg-none": "tokens with no signature at all (algorithm \"none\") are accepted.",
+          "no-verify": "the signature check is switched off, so any token is trusted.",
+          "no-expiry": "expired tokens are still accepted, so a stolen token works forever."
+        }
+      },
+      "missing-env-example": {
+        "title": "Required settings are not written down",
+        "what": "The code needs {count} settings from environment variables ({names}), but there is no .env.example or setup notes listing them. Setting the project up on a new computer or server will be guesswork.",
+        "fix": "My code reads {count} environment variables ({names}, the first one in {file}) but there is no .env.example. Create a .env.example listing every variable the code reads, with empty or safe example values (never real secrets) and a one-line comment explaining each one, and mention it in the README setup steps. Confirm it worked by showing the file and that every variable the code reads is in it."
+      },
+      "missing-rate-limit": {
+        "title": "Nothing stops someone guessing passwords over and over",
+        "what": "The project has {count} sign-in style endpoints (log in, sign up, password reset, codes) and no limit on how often they can be called. A script could try thousands of passwords or codes per minute.",
+        "fix": "My project has {count} sign-in related endpoints (the first is in {file}, line {line}) and no rate limiting. Add rate limiting using the standard library for this framework, for example at most 5 attempts per minute per IP address and per account on log-in, sign-up, password reset and code checks, returning status 429 when the limit is hit. Confirm it worked by showing that the sixth quick attempt in a row gets 429 and normal use still works."
+      },
+      "no-tests": {
+        "title": "There are no automated tests",
+        "what": "The project has {files} code files and no tests. Every change has to be checked by hand, so things can break without anyone noticing.",
+        "fix": "My project has {files} code files and no automated tests. Set up the standard test tool for this stack and write a first small set of tests for the most important flows (for example sign-in, saving data and payments, if they exist). Add a command to run them and explain how. Confirm it worked by running the tests and showing them pass."
+      },
+      "oversized-file": {
+        "title": "This file has grown very large",
+        "what": "{file} has {lines} lines. Files this big are hard to understand and change safely, by people and by AI assistants alike, and mistakes hide easily in them.",
+        "fix": "{file} has {lines} lines. Suggest a plan to split it into smaller files by responsibility (for example separate components, helpers and data access), then do it step by step without changing behaviour, updating all imports. Confirm it worked by showing the new file layout and that the app still builds and works."
+      },
+      "placeholder-code": {
+        "title": "An unfinished placeholder is still in the app",
+        "what": "{name} in {file} is only a placeholder (a to-do, a \"not implemented\" error or an empty \"ok\" answer). The feature that relies on it looks like it works but does nothing.",
+        "fix": "In {file} at line {line}, {name} is a stub that does not do its job yet. Look at how the rest of the app uses it, then implement it properly (validation, the actual database or service work, and clear errors). If it is no longer needed, tell me what uses it before removing anything. Confirm it worked by calling it with realistic input and showing the real result."
+      },
+      "request-goes-nowhere": {
+        "title": "The app calls an address that does not exist",
+        "what": "{file} sends a {method} request to {url}, but no endpoint in this project answers that address. This feature will fail with a \"not found\" error.",
+        "fix": "In {file} at line {line}, the app sends {method} {url}, but I can't find a matching endpoint in the project. Check whether the address or method has a typo, whether the endpoint was renamed or never built, and fix whichever side is wrong. Confirm it worked by running the feature and showing that the request now gets a successful response."
+      },
+      "secret-in-browser": {
+        "title": "A secret key is sent to visitors' browsers",
+        "what": "{name} {variantText} Anything that reaches the browser or the phone app can be read by anyone who opens it, so this key is effectively public.",
+        "fix": "{name} is exposed to the browser or app ({file}, line {line}). Make sure this secret is only ever used in server-side code: rename it without the public prefix (NEXT_PUBLIC_, VITE_, REACT_APP_, EXPO_PUBLIC_, PUBLIC_ …) if it has one, move the code that needs it into a server route or server function, and have the browser call that route instead. Then tell me where to create a new key, because the current one has been visible to visitors. Confirm it worked by building the app and searching the built client files for the variable name and the key value: neither should appear.",
+        "variants": {
+          "public-prefix": "has a name prefix that tells the build tool to copy it into the code sent to the browser, even though its name says it is secret.",
+          "client-code": "is a server-only key, but it is used in code that runs in the browser or on the user's phone."
+        }
+      },
+      "secret-in-code": {
+        "title": "A secret key is written in the code",
+        "what": "{name} {variantText} Anyone who can see the code, including anyone it is shared with or any copy that leaks, can use it to act as you: spend money, read your data or send messages in your name.",
+        "fix": "In {file} at line {line}, the secret {name} is written directly in the code. Move it into an environment variable (for example in a .env file that git ignores) and read it from there instead. Make sure .env is listed in .gitignore and add the variable name with an empty value to .env.example. Then tell me which service this secret belongs to and exactly where I must create a new one and switch off the old one, because the old one has already been exposed. Confirm it worked by searching the whole project for the old value and showing me that it no longer appears anywhere.",
+        "variants": {
+          "service-key": "is a secret key for an outside service, typed straight into this file.",
+          "password-like": "looks like a real password or access token, typed straight into this file."
+        }
+      },
+      "sql-built-from-input": {
+        "title": "A database query is built by gluing text together",
+        "what": "In {file} a database query is built by pasting values into the SQL text ({call}). If any of those values come from a visitor, they can rewrite the query to read, change or delete your data (SQL injection).",
+        "fix": "In {file} at line {line}, the query passed to {call} is built by inserting variables into the SQL string. Rewrite it to use parameters or placeholders (for example ? or $1 with a separate values list, or the ORM's safe query builder), so values are never part of the SQL text. Do the same for any similar queries in that file. Confirm it worked by showing the new code and by testing it with a value like ' OR 1=1 -- which must be treated as plain text and return no extra rows."
+      },
+      "supabase-table-open": {
+        "title": "A database table is open to anyone",
+        "what": "The table {table} {variantText} Your Supabase public (anon) key is inside your website, so anyone can use it to talk to the database directly.",
+        "fix": "In my Supabase SQL ({file}, line {line}) the table {table} is not protected. Write a new migration that enables row level security on {table} and adds policies so users can only read and change their own rows (for example using auth.uid()), and replace any policy that uses using (true) for insert, update or delete. Do not drop or empty the table. Confirm it worked by showing the policies and explaining what a signed-out visitor and a signed-in user can each do now.",
+        "variants": {
+          "no-rls": "is created without row level security, so anyone with the public key can read and change every row.",
+          "open-policy": "has a policy that lets anyone, even signed-out visitors, add, change or delete rows."
+        }
+      },
+      "todo-hotspot": {
+        "title": "Lots of unfinished notes in one file",
+        "what": "{file} has {count} TODO/FIXME/HACK notes. That usually marks work that was left unfinished or fragile.",
+        "fix": "{file} contains {count} TODO/FIXME/HACK comments. List them with a short explanation of each, group them by risk, and fix the ones that affect users or security first. Confirm by showing the list and what was resolved."
+      },
+      "unhandled-request-failure": {
+        "title": "A failed network request is not handled",
+        "what": "{file} calls a server but does nothing if the call fails or returns an error. When the internet is slow or the server has a problem, users will see a blank or frozen screen instead of a helpful message.",
+        "fix": "In {file} at line {line}, a fetch/axios request has no error handling. Wrap it so failures are caught (try/catch or .catch), check the response status before using the data, and show the user a clear message with a way to try again. Apply the same pattern to the other requests in that file. Confirm it worked by simulating the server being down and showing the friendly error instead of a crash."
+      },
+      "unsafe-html": {
+        "title": "Content is shown as raw HTML without cleaning",
+        "what": "{file} inserts content as raw HTML ({how}). If that content can come from a user (a comment, a profile, a message), they can hide a script in it that runs in other people's browsers and steals their accounts.",
+        "fix": "In {file} at line {line}, content is inserted as raw HTML using {how}. If it does not need to be HTML, show it as plain text instead. If it must be HTML, clean it first with a well-known sanitiser (for example DOMPurify in the browser, bleach in Python) and only allow safe tags. Confirm it worked by entering <img src=x onerror=alert(1)> as the content and showing that no alert appears."
+      },
+      "unused-file": {
+        "title": "This file seems to be unused",
+        "what": "Nothing in the project imports {file}, and it is not a page, an endpoint or a starting point. It may be leftover code that only adds confusion.",
+        "fix": "Check whether {file} is still used anywhere: search for its name, and check config files, scripts and anything that loads files by name. If it really is unused, tell me what it contains and suggest whether to keep it or remove it; don't remove it without my OK. Confirm by showing the search results."
+      },
+      "weak-password-hash": {
+        "title": "Passwords are stored in an easy-to-crack way",
+        "what": "{file} {variantText} If your database ever leaks, most of your users' passwords could be recovered within hours, and people reuse passwords on other sites.",
+        "fix": "In {file} at line {line}, passwords are not stored safely ({algo}). Switch to a slow password hashing function made for this (bcrypt, argon2 or scrypt, using the language's standard library for it), and compare passwords with that library's verify function. Existing users must keep working: upgrade each stored password to the new hash the next time that user signs in successfully, and do not delete any user data. Confirm it worked by showing sign-up and sign-in still work and that the stored value now starts with the new hash's prefix (for example $2b$ or $argon2id$).",
+        "variants": {
+          "weak-hash": "turns passwords into a fast hash (like md5 or sha256), which modern computers can guess billions of times a second.",
+          "plain-text": "compares the password the user typed directly with the stored one, which means passwords are kept as plain text."
+        }
+      },
+      "webhook-unverified": {
+        "title": "Fake payment or event messages would be believed",
+        "what": "{file} receives webhook messages at {path} but never checks that they really come from the service that should send them. Anyone could send a fake \"payment succeeded\" or similar message and your app would act on it.",
+        "fix": "The webhook handler in {file} (line {line}, path {path}) does not verify the signature of incoming messages. Add the official signature check of the service that sends them (for Stripe: stripe.webhooks.constructEvent with the raw request body and the webhook signing secret read from an environment variable), reject anything that fails with status 400, and make sure the raw body is used before any JSON parsing. Confirm it worked by sending a test event from the provider's dashboard or CLI (it should succeed) and a hand-made request without a valid signature (it should get 400)."
       }
     }
   }

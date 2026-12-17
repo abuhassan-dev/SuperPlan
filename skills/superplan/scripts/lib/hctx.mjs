@@ -1,5 +1,5 @@
 // The view of a scanned project that health rules work against (see references/internals.md).
-export function buildHealthContext(ctx, scan, { entrypoints = [] } = {}) {
+export function buildHealthContext(ctx, scan, { entrypoints = [], extra = null } = {}) {
   const byPath = new Map(scan.files.map((f) => [f.path, f]));
   const out = new Map();
   const inn = new Map();
@@ -24,5 +24,7 @@ export function buildHealthContext(ctx, scan, { entrypoints = [] } = {}) {
     stacks: scan.stacks || [],
     packages: scan.packages || [],
     entrypoints,
+    // What other steps left on disk: { advisories, audit } (see lib/findings.mjs).
+    extra: extra || { advisories: [], audit: [] },
   };
 }

@@ -9,8 +9,7 @@ import { scanRoot } from './scan.mjs';
 import { listFiles } from './lib/walk.mjs';
 import { diskContext } from './lib/context.mjs';
 import { buildGraph, mergeDescriptions } from './lib/graph.mjs';
-import { buildHealthContext } from './lib/hctx.mjs';
-import { runHealth } from './lib/health/index.mjs';
+import { collectHealth } from './lib/findings.mjs';
 import { loadTranslations, applyTranslations } from './lib/texts.mjs';
 import { readSettings } from './lib/settings.mjs';
 import { loadLocales } from './lib/i18n.mjs';
@@ -71,10 +70,7 @@ export async function build(root, { agent, rescan = true } = {}) {
   const locales = loadLocales();
   if (arch.language && !locales[arch.language]) parseErrors.push(`language "${arch.language}" has no folder in locales/ (available: ${Object.keys(locales).join(', ')}). Text can still be written in it, but the map's own buttons will be in English.`);
 
-  const health = await runHealth(buildHealthContext(ctx, scan, { entrypoints: arch.project?.entrypoints || [] }), { disabled: arch.health?.disable || [] });
-  // Findings the owner has decided to live with.
-  const accepted = new Set((arch.health?.accept || []).map((a) => `${a.rule}:${a.file || ''}`));
-  health.findings = health.findings.filter((f) => !accepted.has(`${f.rule}:${f.file || ''}`) && !accepted.has(`${f.rule}:`));
+  const health = await collectHealth({ out, ctx, scan, arch });
 
   const res = buildGraph({ scan, arch, descriptions, recent, health, agent: detectAgent(process.env, agent) });
   res.errors.unshift(...parseErrors.filter((e) => e.includes('not valid JSON')), ...problems);
@@ -116,6 +112,10 @@ function printReport(r) {
     const hosts = Object.entries(report.unknownHosts).sort((a, b) => b[1] - a[1]);
     if (hosts.length) L.push(`OUTSIDE HOSTS with no external node: ${hosts.slice(0, 12).map(([h, n]) => `${h} ${n}`).join(' · ')}`);
     L.push(`HEALTH ${health.score}/100 (${health.grade}) · ${health.counts.high} high · ${health.counts.medium} medium · ${health.counts.low} low · ${health.counts.info} notes`);
+    const src = health.sources || {};
+    if (src.audit || src.refuted) L.push(`AUDIT ${src.audit} notes from the deep audit · ${src.confirmed} confirmed by a second check${src.refuted ? ` · ${src.refuted} refuted and dropped` : ''}`);
+    if (src.advisories) L.push(`ADVISORIES ${src.advisories} known vulnerabilities in locked dependencies (checked ${String(src.advisoriesAt || '').slice(0, 10)})`);
+    if (health.baseline) L.push(`SINCE BASELINE of ${String(health.baseline.savedAt || '').slice(0, 10)} · ${health.baseline.new} new · ${health.baseline.fixed} fixed · ${health.baseline.known} still there`);
     const m = report.missing;
     if (m.files || m.routes) L.push(`TO DESCRIBE ${m.files} files · ${m.routes} endpoints  → run describe.mjs`);
     else L.push('DESCRIBED everything has a name');

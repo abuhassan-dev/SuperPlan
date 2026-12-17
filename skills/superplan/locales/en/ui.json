@@ -36,7 +36,9 @@
     "screensLead": "Pick a screen to see everything behind it.", "screensNone": "No screens were found in this project.",
     "behind": "Behind “{name}”", "behindNote_one": "This screen relies on {n} other file.", "behindNote_other": "This screen relies on {n} other files.",
     "flowsLead": "Step-by-step walks through how things happen in this app.", "flowsNone": "No flows yet. Ask {agent} to add one, for example “add a flow for checkout to the superplan”.",
-    "recentLead": "What {agent} worked on most recently, and why.", "recentNone": "Nothing has been marked as recent work.", "youAsked": "You asked:"
+    "recentLead": "What {agent} worked on most recently, and why.", "recentNone": "Nothing has been marked as recent work.", "youAsked": "You asked:",
+    "files": "Files", "filesLead": "Every file in the project, folder by folder. Pick one to see the notes on it.", "filesFilter": "Filter by name or path…", "filesOnlyNoted": "With notes only", "filesPick": "Pick a file to see the notes on it.", "fileNotes": "Notes on this file", "fileClean": "Nothing to fix here: the checks that ran found no problem in this file.", "showOnMap": "Show on the map", "inFiles": "Open in Files",
+    "newFinding": "New", "newTab": "New since the baseline", "sinceBaseline": "Since the baseline of {date}: {new} new, {fixed} fixed, {known} still there.", "advisoriesNote": "{n} from the public advisory database, checked {date}.", "auditNote": "{n} from the deep audit, {confirmed} confirmed by a second check."
   },
   "kinds": { "ui": "App", "service": "Server", "worker": "Background job", "library": "Shared code", "feature": "Feature", "data": "Data", "config": "Settings", "test": "Tests", "script": "Script", "infra": "Hosting", "external": "Outside service", "game": "Game" },
   "edges": { "import": "uses", "call": "calls", "http": "web request", "rpc": "remote call", "event": "event", "queue": "queue", "data": "data", "config": "settings" },

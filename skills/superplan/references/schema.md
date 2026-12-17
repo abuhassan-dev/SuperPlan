@@ -99,6 +99,27 @@ Good candidates: service → database (`data`); publisher → queue → consumer
 
 `accept` hides one rule for one file, or everywhere when `file` is left out. Only add entries the user asked for.
 
+## audit notes
+
+`superplan/audit/NNN.json`, written during a deep audit (SKILL.md, "Checking and auditing"). One file per packet.
+
+```json
+{ "findings": [
+  { "file": "api/src/routes/orders.js", "line": 16, "severity": "high",
+    "title": "Any customer can read another customer's order",
+    "what": "The endpoint looks the order up by id only and never checks it belongs to the signed-in user.",
+    "fix": "Add the owner to the query and return 404 when it does not match.",
+    "evidence": "db.query('SELECT * FROM orders WHERE id = $1', [req.params.id])",
+    "verified": true, "reason": "No ownership check in the route or in the auth middleware." }
+] }
+```
+
+- `file`, `severity` (`high`, `medium`, `low`, `info`), `title`, `what` and `fix` are required; `line` and `evidence` are optional. Text may be a string or `{ "ar": …, "en": … }`.
+- `verified` is set by the second check: `true` shows the note as confirmed, `false` drops it from the map, absent shows it as not yet checked.
+- A note is a health finding like any other: it counts toward the score, shows on its file, and can be accepted in `health.accept` with the rule id `audit-note`.
+
+`superplan/advisories.json` (from `deps.mjs --online`) and `superplan/baseline.json` (from `check.mjs --save-baseline`) are written by scripts; do not edit them by hand.
+
 ## descriptions
 
 `superplan/descriptions/*.json`: any number of files (one per part keeps parallel writers apart), each one object:

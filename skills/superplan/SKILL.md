@@ -91,6 +91,24 @@ It re-scans, carries descriptions over to moved files, drops deleted ones, flags
    - what they can do on the map: look inside any part, search, **What depends on this?**, Screens, Flows, Health, switch language and theme from the menu;
    - that "update the superplan" later re-reads only what changed.
 
+## Checking and auditing
+
+Three levels, cheapest first. The first two are scripts and cost no tokens; reach for the third only when the user asks for a deeper look ("audit this", "check the security properly").
+
+**1. The check** (seconds, no map needed): `node "$SP/scripts/check.mjs" [root]` runs the health rules and prints the findings. `--save-baseline` accepts today's findings as known, so later runs (and the map) report only what is new and what was fixed. `--base <git ref>` limits it to files changed since that ref. `--sarif <file>` writes the findings for a code host. It exits 1 when a new finding is at or above `--fail-on` (default `high`), which is what makes it a CI gate (docs/audit.md has a ready workflow).
+
+**2. Known vulnerabilities in dependencies:** `node "$SP/scripts/deps.mjs" [root]` lists the locked package versions and sends nothing. Adding `--online` asks the public OSV database about them. This is the only thing in SuperPlan that uses the network: it sends public package names and versions, never code, paths or the project's name. **Ask the user before running it with `--online`**, and say exactly that. The answer lands in `superplan/advisories.json` and shows on the map after the next build.
+
+**3. The deep audit** (you read code, so it costs tokens; the scripts keep that small):
+
+1. `node "$SP/scripts/audit.mjs" [root]` ranks every file by risk for free and writes packets to `superplan/.cache/audit/NNN.json`. It prints how many tokens they are. Tell the user that number before you start; `--top` and `--budget` make it smaller or larger.
+2. Read the packets, **not the repository**. Each one holds the few lines that matter (endpoints and sensitive calls, with line numbers), the questions to ask, and what the automatic check already found so you do not repeat it. Open a whole file only when the cut-out lines cannot settle a question.
+3. Write what you find to `superplan/audit/NNN.json` (shape in references/schema.md), in the map's language. Report a problem only when you can name the line and say how it would be abused. An empty list is a fine answer.
+4. `node "$SP/scripts/audit.mjs" [root] --verify` writes one small packet of the notes not yet checked. Check each as someone who expects it to be wrong and set `"verified": true` or `false`. With sub-agents available, give this step to one that did not write the notes.
+5. Run `build.mjs`. Confirmed and unchecked notes appear on the map and in Files, each with a fix request; refuted ones are dropped.
+
+Say plainly what this is: a careful read of the riskiest lines, not proof and not a full security review.
+
 ## Answering questions with the map
 
 When a map exists, use it before searching the code from scratch:

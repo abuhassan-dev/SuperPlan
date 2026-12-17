@@ -64,13 +64,19 @@ function linkList(files, nodeId) {
   ];
 }
 
-function findingCard(f, { withFile = true } = {}) {
-  const params = { ...f.params, file: f.file || '', line: f.line || '' };
+/** The values a finding's sentences are filled with. Text the agent wrote may come per language. */
+function findingParams(f) {
+  const params = { file: f.file || '', line: f.line || '' };
+  for (const [k, v] of Object.entries(f.params || {})) params[k] = v && typeof v === 'object' ? tx(v) : v;
   if (f.params?.variant) params.variantText = t(`health.rules.${f.rule}.variants.${f.params.variant}`);
+  return params;
+}
+function findingCard(f, { withFile = true } = {}) {
+  const params = findingParams(f);
   const fix = t(`health.rules.${f.rule}.fix`, params);
   if (f.overflow) return el('div.finding.sev-info', el('div.f-what', t('health.more', { more: num(f.params.more) })));
   return el('div.finding.sev-' + f.severity,
-    el('div.f-head', el('span.dot'), el('strong', { dir: 'auto' }, t(`health.rules.${f.rule}.title`, params)), el('span.sev', t('health.severities.' + f.severity))),
+    el('div.f-head', el('span.dot'), el('strong', { dir: 'auto' }, t(`health.rules.${f.rule}.title`, params)), f.new && el('span.chip.fresh', t('ui.newFinding')), el('span.sev', t('health.severities.' + f.severity))),
     el('div.f-what', { dir: 'auto' }, t(`health.rules.${f.rule}.what`, params)),
     f.evidence && el('div.f-ev', code(f.evidence)),
     withFile && f.file && el('button.f-file', { type: 'button', onclick: () => fileIdx.has(f.file) && reveal(f.file) }, code(f.file + (f.line ? ':' + f.line : ''))),
@@ -175,7 +181,7 @@ function showFile(i) {
     (notesByRef.get(f.p) || []).map((x) => el('div.note', { dir: 'auto' }, tx(x.note))),
     f.review && el('div.note', { dir: 'auto' }, t('ui.needsReview')),
     statLine([[t('ui.stat.lines'), f.lines], [t('ui.usedBy'), IN[i].length], [t('ui.uses'), OUT[i].length]]),
-    el('div.actions', impactButton([i], 'f:' + i), el('button.btn.ghost', { type: 'button', onclick: () => askAbout(tx(f.n) || f.p) }, t('ui.askAbout'))),
+    el('div.actions', impactButton([i], 'f:' + i), el('button.btn.ghost', { type: 'button', onclick: () => showFiles(i) }, t('ui.inFiles')), el('button.btn.ghost', { type: 'button', onclick: () => askAbout(tx(f.n) || f.p) }, t('ui.askAbout'))),
     f.unity && section('Unity', el('p', code(f.unity.role || '')), f.unity.messages?.length ? el('div.tags', f.unity.messages.map((m) => el('span.chip', code(m)))) : null, f.unity.loadsScenes?.length ? el('p', t('ui.loadsScenes'), ' ', f.unity.loadsScenes.map((s) => el('span.chip', s))) : null),
     f.sc?.length ? section(t('ui.screens'), f.sc.map((s) => row({ onclick: () => showScreen(i, s) }, el('span.r-title', { dir: 'auto' }, s.n || s.r), el('span.r-sub', code(s.r))))) : null,
     f.rt?.length ? section(t('ui.endpoints'), more(f.rt, 12, (r) => el('div.route', el('div.route-head', el('span.method.m-' + r.m, r.m), code(r.p), authChip(r.a)), (tx(r.n) || tx(r.d)) && el('div.route-desc', { dir: 'auto' }, el('b', tx(r.n)), tx(r.n) && tx(r.d) ? ' — ' : '', tx(r.d))))) : null,

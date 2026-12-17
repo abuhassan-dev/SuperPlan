@@ -3,6 +3,7 @@ function openModal(...content) {
   const m = $('modal');
   m.hidden = false;
   m.dir = rtl() ? 'rtl' : 'ltr';
+  $('modal-body').classList.remove('wide');
   clear($('modal-body')).append(el('button.btn.icon.close', { type: 'button', 'aria-label': t('ui.close'), onclick: closeModal }, '×'), ...content.flat().filter(Boolean));
   $('modal-body').scrollTop = 0;
 }
@@ -20,16 +21,21 @@ function showHealth(filter) {
   const h = G.health;
   if (!h) return;
   const active = typeof filter === 'string' ? filter : 'all';
-  const list = h.findings.filter((f) => active === 'all' || f.severity === active || f.category === active);
+  const list = h.findings.filter((f) => active === 'all' || (active === 'new' ? f.new : f.severity === active || f.category === active));
   const tabs = [['all', t('ui.all'), h.findings.length], ...SEV.map((s) => [s, t('health.severities.' + s), h.counts[s]])].filter(([k, , n]) => k === 'all' || n);
+  if (h.baseline?.new) tabs.splice(1, 0, ['new', t('ui.newTab'), h.baseline.new]);
+  const day = (iso) => (iso ? new Date(iso).toLocaleDateString(numLocale()) : '');
   const cats = [...new Set(h.findings.map((f) => f.category))];
   const byRule = new Map();
   for (const f of list) (byRule.get(f.rule) || byRule.set(f.rule, []).get(f.rule)).push(f);
   openModal(
     el('div.health-top', scoreRing(h.score, h.grade),
-      el('div', el('h2', t('ui.healthTitle')), el('p.lead', h.findings.length ? t('ui.healthLead') : t('ui.healthClean')), el('p.foot', t('ui.healthDisclaimer')))),
+      el('div', el('h2', t('ui.healthTitle')), el('p.lead', h.findings.length ? t('ui.healthLead') : t('ui.healthClean')), el('p.foot', t('ui.healthDisclaimer')),
+        h.baseline && el('p.foot', t('ui.sinceBaseline', { date: day(h.baseline.savedAt), new: num(h.baseline.new), fixed: num(h.baseline.fixed), known: num(h.baseline.known) })),
+        h.sources?.audit ? el('p.foot', t('ui.auditNote', { n: num(h.sources.audit), confirmed: num(h.sources.confirmed) })) : null,
+        h.sources?.advisories ? el('p.foot', t('ui.advisoriesNote', { n: num(h.sources.advisories), date: day(h.sources.advisoriesAt) })) : null)),
     h.findings.length ? el('div.tabs',
-      tabs.map(([k, name, n]) => el('button.tab' + (k === active ? '.on' : '') + (k !== 'all' ? '.sev-' + k : ''), { type: 'button', onclick: () => showHealth(k) }, name, el('b', num(n)))),
+      tabs.map(([k, name, n]) => el('button.tab' + (k === active ? '.on' : '') + (SEV.includes(k) ? '.sev-' + k : ''), { type: 'button', onclick: () => showHealth(k) }, name, el('b', num(n)))),
       cats.length > 1 ? cats.map((c) => el('button.tab' + (c === active ? '.on' : ''), { type: 'button', onclick: () => showHealth(c) }, t('health.categories.' + c))) : null) : null,
     [...byRule.values()].map((group) => el('div.rule-group', more(group, 3, (f) => findingCard(f)))),
     h.findings.length > 1 ? el('div.actions', el('button.btn', { type: 'button', onclick: () => copy(fixAll(list), t('ui.fixCopied', { agent: AGENT })) }, t('ui.fixAll', { agent: AGENT, n: num(list.filter((f) => !f.overflow).length) }))) : null);
@@ -38,8 +44,7 @@ function showHealth(filter) {
 function fixAll(list) {
   const lines = [t('ui.fixAllIntro')];
   list.filter((f) => !f.overflow).forEach((f, i) => {
-    const params = { ...f.params, file: f.file || '', line: f.line || '' };
-    if (f.params?.variant) params.variantText = t(`health.rules.${f.rule}.variants.${f.params.variant}`);
+    const params = findingParams(f);
     lines.push(`${i + 1}. [${t('health.severities.' + f.severity)}] ${f.file || ''}${f.line ? ':' + f.line : ''} — ${t(`health.rules.${f.rule}.fix`, params)}`);
   });
   return lines.join('\n');
@@ -272,7 +277,7 @@ function toggleMenu() {
     item(t('ui.copyMermaid'), () => copy(mermaid())),
     item(t('ui.downloadJson'), () => { const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(G, null, 2)], { type: 'application/json' })), download: 'superplan-graph.json' }); a.click(); }),
     item(t('ui.print'), () => window.print()),
-    item(t('ui.shortcuts'), () => openModal(el('h2', t('ui.shortcuts')), el('div.keys', [['/', 'ui.search'], ['Esc', 'ui.back'], ['F', 'ui.fit'], ['H', 'ui.health'], ['S', 'ui.screens'], ['+ −', 'ui.zoom'], ['Enter', 'ui.lookInside']].map(([k, key]) => el('div', el('kbd', k), el('span', t(key)))))))].flat(), credit('credit'));
+    item(t('ui.shortcuts'), () => openModal(el('h2', t('ui.shortcuts')), el('div.keys', [['/', 'ui.search'], ['Esc', 'ui.back'], ['F', 'ui.fit'], ['H', 'ui.health'], ['S', 'ui.screens'], ['B', 'ui.files'], ['+ −', 'ui.zoom'], ['Enter', 'ui.lookInside']].map(([k, key]) => el('div', el('kbd', k), el('span', t(key)))))))].flat(), credit('credit'));
   m.hidden = false;
 }
 document.addEventListener('click', (e) => { if (!$('menu').hidden && !e.target.closest('#menu') && !e.target.closest('#b-menu')) $('menu').hidden = true; });
@@ -283,6 +288,7 @@ $('b-menu').onclick = toggleMenu;
 $('b-search').onclick = openPalette;
 $('b-health').onclick = () => showHealth();
 $('b-screens').onclick = showScreens;
+$('b-files').onclick = () => showFiles();
 $('b-flows').onclick = showFlows;
 $('b-recent').onclick = showRecent;
 $('brand').onclick = () => { stopPlay(); go(''); };
@@ -305,6 +311,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'f') fit(true);
   else if (k === 'h') showHealth();
   else if (k === 's') showScreens();
+  else if (k === 'b') showFiles();
   else if (k === '+' || k === '=') $('z-in').click();
   else if (k === '-') $('z-out').click();
   else if (e.key === 'Backspace') back();

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Check.** `check.mjs` runs the health rules on their own, with no map and no agent: a baseline so only new findings are reported (and fixed ones counted), `--base <ref>` to look only at changed files, an exit code for CI, and SARIF output. Every finding now has an id that survives edits elsewhere in its file.
+- **Dependency advisories.** `deps.mjs` reads thirteen lockfile formats across seven ecosystems and, only with `--online`, asks the public OSV database which locked versions have known vulnerabilities.
+- **Deep audit.** `audit.mjs` ranks files by risk and cuts out the lines that matter into small packets, so an agent audits the riskiest code for a few thousand tokens instead of reading the repository; `--verify` prepares a second, independent check, and refuted notes are dropped. Notes show on the map and in Files with a fix request each.
+- **Files.** A file browser on the map (the Files button, or `B`): the folder tree with a count of findings on every file and folder, a filter by name or path, a "with notes only" switch, and for the chosen file its description, numbers and every note on it, with a fix request for each and for all of them at once.
+
 ## 0.1.0
 
 First release. A from-scratch implementation.
